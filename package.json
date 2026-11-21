@@ -1,0 +1,25 @@
+{
+  "name": "pulsefire-arena",
+  "version": "1.0.0",
+  "description": "High-octane browser-based multiplayer FPS built with Next.js, Three.js, Rapier and authoritative Colyseus server",
+  "scripts": {
+    "dev:server": "cd server && npm.cmd run dev",
+    "dev:client": "cd client && npm.cmd run dev",
+    "build:shared": "cd shared && npm.cmd run build",
+    "build:server": "cd server && npm.cmd run build",
+    "build:client": "cd client && npm.cmd run build",
+    "install:all": "cd shared && npm.cmd install && cd ../server && npm.cmd install && cd ../client && npm.cmd install"
+  },
+  "keywords": [
+    "multiplayer",
+    "fps",
+    "threejs",
+    "colyseus",
+    "nextjs",
+    "rapier",
+    "react-three-fiber",
+    "game-development"
+  ],
+  "author": "Antigravity Engineering",
+  "license": "MIT"
+}

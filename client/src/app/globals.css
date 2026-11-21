@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 4 7 17;
+    --foreground: 248 250 252;
+  }
+
+  body {
+    background-color: #040711;
+    color: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Custom sleek cyberpunk scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #090e1c;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #00f0ff;
+  }
+}
+
+/* CRT and scanline arcade effect for menus */
+.arcade-grid-bg {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+.arcade-scanlines {
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%, 
+    rgba(0, 0, 0, 0.25) 50%
+  );
+  background-size: 100% 4px;
+}
+
+/* Glowing text and borders */
+.neon-glow-cyan {
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.7), 0 0 20px rgba(0, 240, 255, 0.4);
+}
+
+.neon-glow-pink {
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.7), 0 0 20px rgba(244, 63, 94, 0.4);
+}
+
+.neon-glow-amber {
+  text-shadow: 0 0 10px rgba(245, 158, 11, 0.7), 0 0 20px rgba(245, 158, 11, 0.4);
+}
+
+.neon-border-cyan {
+  box-shadow: 0 0 15px -2px rgba(0, 240, 255, 0.4), inset 0 0 15px -2px rgba(0, 240, 255, 0.2);
+}
+
+.neon-border-pink {
+  box-shadow: 0 0 15px -2px rgba(244, 63, 94, 0.4), inset 0 0 15px -2px rgba(244, 63, 94, 0.2);
+}
+
+/* Vignette for in-game canvas */
+.vignette-overlay {
+  background: radial-gradient(circle at center, transparent 60%, rgba(4, 7, 17, 0.8) 100%);
+  pointer-events: none;
+}
+
+/* Red damage vignette flash */
+.hurt-vignette {
+  background: radial-gradient(circle at center, transparent 40%, rgba(244, 63, 94, 0.5) 100%);
+  pointer-events: none;
+  animation: hurtFlash 0.35s ease-out forwards;
+}
+
+@keyframes hurtFlash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
