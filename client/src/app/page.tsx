@@ -20,6 +20,8 @@ import { KillFeed } from '../components/hud/KillFeed';
 import { MatchTimer } from '../components/hud/MatchTimer';
 import { Scoreboard } from '../components/hud/Scoreboard';
 import { RespawnScreen } from '../components/hud/RespawnScreen';
+import { BuyMenu } from '../components/hud/BuyMenu';
+import { DebugOverlay } from '../components/debug/DebugOverlay';
 import { PostMatchScreen } from '../components/postmatch/PostMatchScreen';
 import { Play, PlusCircle, Users, HelpCircle, Settings, User, Wifi, Zap } from 'lucide-react';
 
@@ -85,7 +87,9 @@ export default function HomePage() {
         <MatchTimer />
         <Scoreboard />
         <RespawnScreen />
+        <BuyMenu />
         <PostMatchScreen />
+        <DebugOverlay />
       </div>
     );
   }
@@ -95,6 +99,7 @@ export default function HomePage() {
     return (
       <div className="relative w-screen h-screen overflow-hidden bg-arcade-darkest">
         <LobbyView onLeave={() => colyseusManager.leave()} />
+        <DebugOverlay />
       </div>
     );
   }
@@ -169,6 +174,7 @@ export default function HomePage() {
 
           <div className="grid grid-cols-2 gap-3">
             <Button
+              data-testid="create-room-btn"
               variant="pink"
               size="lg"
               icon={<PlusCircle size={18} />}
@@ -178,6 +184,7 @@ export default function HomePage() {
             </Button>
 
             <Button
+              data-testid="join-room-btn"
               variant="ghost"
               size="lg"
               icon={<Users size={18} />}

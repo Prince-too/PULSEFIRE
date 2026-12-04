@@ -61,6 +61,38 @@ class SoundEngine {
         break;
       }
 
+      case 'sidearm': {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, t);
+        osc.frequency.exponentialRampToValueAtTime(120, t + 0.1);
+        gain.gain.setValueAtTime(0.4, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(t);
+        osc.stop(t + 0.11);
+        this.playNoise(0.06, 0.25);
+        break;
+      }
+
+      case 'burst_rifle': {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(450, t);
+        osc.frequency.exponentialRampToValueAtTime(90, t + 0.08);
+        gain.gain.setValueAtTime(0.35, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(t);
+        osc.stop(t + 0.09);
+        break;
+      }
+
+      case 'heavy_shotgun':
       case 'boomstick': {
         // Dual layer: noise punch + low bass thump
         const osc = this.ctx.createOscillator();
@@ -80,6 +112,7 @@ class SoundEngine {
         break;
       }
 
+      case 'precision_rifle':
       case 'railshot': {
         // High voltage electric discharge
         const osc = this.ctx.createOscillator();
@@ -127,6 +160,7 @@ class SoundEngine {
         break;
       }
 
+      case 'heavy_launcher':
       case 'plasma_cannon': {
         // Heavy resonant plasma core
         const osc = this.ctx.createOscillator();

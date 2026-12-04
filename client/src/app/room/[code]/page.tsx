@@ -14,7 +14,9 @@ import { KillFeed } from '../../../components/hud/KillFeed';
 import { MatchTimer } from '../../../components/hud/MatchTimer';
 import { Scoreboard } from '../../../components/hud/Scoreboard';
 import { RespawnScreen } from '../../../components/hud/RespawnScreen';
+import { BuyMenu } from '../../../components/hud/BuyMenu';
 import { PostMatchScreen } from '../../../components/postmatch/PostMatchScreen';
+import { DebugOverlay } from '../../../components/debug/DebugOverlay';
 import { Button } from '../../../components/ui/Button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 
@@ -103,7 +105,9 @@ export default function RoomPage() {
         <MatchTimer />
         <Scoreboard />
         <RespawnScreen />
+        <BuyMenu />
         <PostMatchScreen />
+        <DebugOverlay />
       </div>
     );
   }
@@ -117,6 +121,7 @@ export default function RoomPage() {
           router.push('/');
         }}
       />
+      <DebugOverlay />
     </div>
   );
 }

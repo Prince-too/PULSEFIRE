@@ -7,11 +7,19 @@ export declare enum ProtocolMessage {
     START_MATCH = "start_match",
     UPDATE_ROOM_SETTINGS = "update_room_settings",
     SEND_CHAT = "send_chat",
+    BUY_ITEM = "buy_item",
+    SELECT_CHARACTER = "select_character",
+    USE_ABILITY = "use_ability",
+    WEAPON_FIRED = "weapon_fired",
+    ABILITY_ACTIVATED = "ability_activated",
+    ABILITY_EFFECT_SPAWNED = "ability_effect_spawned",
     KILL_FEED = "kill_feed",
     HIT_NOTIFICATION = "hit_notification",
     DAMAGE_RECEIVED = "damage_received",
     PLAYER_RESPAWNED = "player_respawned",
     MATCH_COUNTDOWN = "match_countdown",
+    ROUND_PHASE_CHANGE = "round_phase_change",
+    ROUND_ENDED = "round_ended",
     MATCH_ENDED = "match_ended",
     PROJECTILE_SPAWNED = "projectile_spawned",
     PROJECTILE_BOUNCED = "projectile_bounced",
@@ -24,6 +32,7 @@ export interface PlayerInputPayload {
     strafe: number;
     jump: boolean;
     sprint: boolean;
+    crouch?: boolean;
     yaw: number;
     pitch: number;
     timestamp: number;
@@ -42,6 +51,67 @@ export interface PlayerFirePayload {
     };
     timestamp: number;
 }
+export interface WeaponFiredBroadcast {
+    shooterId: string;
+    playerId?: string;
+    tracerId?: string;
+    weaponId: string;
+    origin: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    direction: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    endPoint: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    isHit: boolean;
+    isHeadshot?: boolean;
+}
+export interface AbilityActivatedPayload {
+    ownerId: string;
+    ownerName: string;
+    ownerTeam: string;
+    characterId: string;
+    abilityId: string;
+    origin: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    direction: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    duration: number;
+    radius: number;
+}
+export interface BuyItemPayload {
+    category: 'weapon' | 'armor' | 'utility';
+    itemId: string;
+}
+export interface RoundPhaseChangePayload {
+    phase: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_end';
+    currentRound: number;
+    roundNumber?: number;
+    alphaRoundsWon: number;
+    bravoRoundsWon: number;
+    timeRemaining: number;
+}
+export interface RoundEndedPayload {
+    roundNumber?: number;
+    winningTeam: 'alpha' | 'bravo';
+    reason: string;
+    alphaRoundsWon: number;
+    bravoRoundsWon: number;
+}
 export interface HitNotificationPayload {
     targetId: string;
     targetName: string;
@@ -56,6 +126,7 @@ export interface DamageReceivedPayload {
     damage: number;
     isHeadshot: boolean;
     newHealth: number;
+    newArmor?: number;
     attackerPosition?: {
         x: number;
         y: number;

@@ -23,8 +23,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const playerName = useGameStore((s) => s.playerName);
   const serverUrl = useGameStore((s) => s.serverUrl);
 
-  const [gameMode, setGameMode] = useState<GameModeId>(GameModeId.FFA);
-  const [mapId, setMapId] = useState<MapId>(MapId.NEON_FACTORY);
+  const [gameMode, setGameMode] = useState<GameModeId>(GameModeId.TACTICAL);
+  const [mapId, setMapId] = useState<MapId>(MapId.NEON_DISTRICT);
   const [maxPlayers, setMaxPlayers] = useState<number>(16);
   const [matchDuration, setMatchDuration] = useState<number>(300);
   const [scoreLimit, setScoreLimit] = useState<number>(20);
@@ -196,6 +196,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         {/* Submit */}
         <div className="pt-2">
           <Button
+            data-testid="create-room-submit"
             variant="cyan"
             size="lg"
             className="w-full"

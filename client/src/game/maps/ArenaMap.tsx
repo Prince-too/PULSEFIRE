@@ -10,114 +10,202 @@ interface ArenaMapProps {
 }
 
 export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
-  const mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_FACTORY];
+  const mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
   const jumpPadsRef = useRef<THREE.Group>(null);
 
   useFrame((state) => {
     if (jumpPadsRef.current) {
       const t = state.clock.getElapsedTime();
       jumpPadsRef.current.children.forEach((child, idx) => {
-        child.rotation.y = t * 1.5 + idx;
+        child.rotation.y = t * 1.6 + idx;
       });
     }
   });
 
   const [groundW, groundD] = mapDef.groundSize;
 
+  // Map thematic parameters
+  const isNeon = mapId === MapId.NEON_DISTRICT;
+  const isDesert = mapId === MapId.DESERT_OUTPOST;
+  const isArctic = mapId === MapId.ARCTIC_RESEARCH;
+  const isIndustrial = mapId === MapId.INDUSTRIAL_CORE;
+
+  const floorColor = isNeon
+    ? '#090e1c'
+    : isDesert
+    ? '#5c4627'
+    : isArctic
+    ? '#1e2d3d'
+    : '#1c1917';
+
+  const gridMain = isNeon
+    ? '#00f0ff'
+    : isDesert
+    ? '#f59e0b'
+    : isArctic
+    ? '#38bdf8'
+    : '#f97316';
+
+  const gridSub = isNeon
+    ? '#1e293b'
+    : isDesert
+    ? '#78350f'
+    : isArctic
+    ? '#0f172a'
+    : '#292524';
+
+  const boundaryColor = isNeon
+    ? '#0284c7'
+    : isDesert
+    ? '#d97706'
+    : isArctic
+    ? '#0284c7'
+    : '#ea580c';
+
   return (
     <group>
-      {/* Main Floor */}
+      {/* 1. Main Floor Plane */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[groundW, groundD, 32, 32]} />
         <meshStandardMaterial
-          color="#090e1c"
-          roughness={0.7}
-          metalness={0.3}
+          color={floorColor}
+          roughness={isDesert ? 0.9 : 0.4}
+          metalness={isNeon || isIndustrial ? 0.6 : 0.1}
         />
       </mesh>
 
-      {/* Grid Overlay on Floor */}
+      {/* 2. Tactical Grid Overlay */}
       <gridHelper
-        args={[Math.max(groundW, groundD), Math.floor(Math.max(groundW, groundD) / 2), '#00f0ff', '#1e293b']}
-        position={[0, 0.01, 0]}
+        args={[Math.max(groundW, groundD), Math.floor(Math.max(groundW, groundD) / 2), gridMain, gridSub]}
+        position={[0, 0.015, 0]}
       />
 
-      {/* Arena Boundary Glow Rails */}
-      {/* North */}
-      <mesh position={[0, 1.5, -groundD / 2]}>
-        <boxGeometry args={[groundW, 3, 0.5]} />
-        <meshStandardMaterial color="#0284c7" transparent opacity={0.35} />
+      {/* 3. Outer Perimeter Containment Barriers */}
+      {/* North Wall */}
+      <mesh position={[0, 2.5, -groundD / 2]}>
+        <boxGeometry args={[groundW, 5, 0.6]} />
+        <meshStandardMaterial color={boundaryColor} transparent opacity={0.35} />
       </mesh>
-      <mesh position={[0, 3, -groundD / 2]}>
-        <boxGeometry args={[groundW, 0.1, 0.6]} />
-        <meshBasicMaterial color="#00f0ff" />
-      </mesh>
-
-      {/* South */}
-      <mesh position={[0, 1.5, groundD / 2]}>
-        <boxGeometry args={[groundW, 3, 0.5]} />
-        <meshStandardMaterial color="#0284c7" transparent opacity={0.35} />
-      </mesh>
-      <mesh position={[0, 3, groundD / 2]}>
-        <boxGeometry args={[groundW, 0.1, 0.6]} />
-        <meshBasicMaterial color="#00f0ff" />
+      <mesh position={[0, 5, -groundD / 2]}>
+        <boxGeometry args={[groundW, 0.15, 0.8]} />
+        <meshBasicMaterial color={gridMain} />
       </mesh>
 
-      {/* West */}
-      <mesh position={[-groundW / 2, 1.5, 0]}>
-        <boxGeometry args={[0.5, 3, groundD]} />
-        <meshStandardMaterial color="#0284c7" transparent opacity={0.35} />
+      {/* South Wall */}
+      <mesh position={[0, 2.5, groundD / 2]}>
+        <boxGeometry args={[groundW, 5, 0.6]} />
+        <meshStandardMaterial color={boundaryColor} transparent opacity={0.35} />
       </mesh>
-      <mesh position={[-groundW / 2, 3, 0]}>
-        <boxGeometry args={[0.6, 0.1, groundD]} />
-        <meshBasicMaterial color="#00f0ff" />
-      </mesh>
-
-      {/* East */}
-      <mesh position={[groundW / 2, 1.5, 0]}>
-        <boxGeometry args={[0.5, 3, groundD]} />
-        <meshStandardMaterial color="#0284c7" transparent opacity={0.35} />
-      </mesh>
-      <mesh position={[groundW / 2, 3, 0]}>
-        <boxGeometry args={[0.6, 0.1, groundD]} />
-        <meshBasicMaterial color="#00f0ff" />
+      <mesh position={[0, 5, groundD / 2]}>
+        <boxGeometry args={[groundW, 0.15, 0.8]} />
+        <meshBasicMaterial color={gridMain} />
       </mesh>
 
-      {/* Static Map Obstacles & Tactical Cover */}
+      {/* West Wall */}
+      <mesh position={[-groundW / 2, 2.5, 0]}>
+        <boxGeometry args={[0.6, 5, groundD]} />
+        <meshStandardMaterial color={boundaryColor} transparent opacity={0.35} />
+      </mesh>
+      <mesh position={[-groundW / 2, 5, 0]}>
+        <boxGeometry args={[0.8, 0.15, groundD]} />
+        <meshBasicMaterial color={gridMain} />
+      </mesh>
+
+      {/* East Wall */}
+      <mesh position={[groundW / 2, 2.5, 0]}>
+        <boxGeometry args={[0.6, 5, groundD]} />
+        <meshStandardMaterial color={boundaryColor} transparent opacity={0.35} />
+      </mesh>
+      <mesh position={[groundW / 2, 5, 0]}>
+        <boxGeometry args={[0.8, 0.15, groundD]} />
+        <meshBasicMaterial color={gridMain} />
+      </mesh>
+
+      {/* 4. Thematic Backdrop Elements */}
+      {isNeon && (
+        <group>
+          {/* Cyberpunk Skyscrapers in Sky */}
+          {[-55, -35, 35, 55].map((x, i) =>
+            [-60, 60].map((z, j) => (
+              <mesh key={`bldg_${i}_${j}`} position={[x, 25, z]}>
+                <boxGeometry args={[14, 50, 14]} />
+                <meshStandardMaterial color="#0b132b" metalness={0.9} roughness={0.2} />
+              </mesh>
+            ))
+          )}
+        </group>
+      )}
+
+      {isDesert && (
+        <group>
+          {/* Distant Canyon Mesas */}
+          {[-60, 60].map((x, i) =>
+            [-50, 0, 50].map((z, j) => (
+              <mesh key={`canyon_${i}_${j}`} position={[x, 15, z]}>
+                <cylinderGeometry args={[12, 18, 30, 8]} />
+                <meshStandardMaterial color="#78350f" roughness={0.95} />
+              </mesh>
+            ))
+          )}
+        </group>
+      )}
+
+      {isArctic && (
+        <group>
+          {/* Ice Glaciers & Research Radomes */}
+          {[-50, 50].map((x, i) => (
+            <mesh key={`dome_${i}`} position={[x, 8, 0]}>
+              <sphereGeometry args={[12, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.4} roughness={0.3} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {isIndustrial && (
+        <group>
+          {/* Smelting Chimneys & Exhaust Pipes */}
+          {[-45, 45].map((x, i) => (
+            <mesh key={`chim_${i}`} position={[x, 22, -45]}>
+              <cylinderGeometry args={[3, 4.5, 44, 12]} />
+              <meshStandardMaterial color="#292524" metalness={0.8} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* 5. Static Obstacles & Tactical Cover */}
       {mapDef.obstacles.map((obs, idx) => (
         <group key={`obs_${idx}`} position={[obs.x, obs.y, obs.z]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[obs.sizeX, obs.sizeY, obs.sizeZ]} />
             <meshStandardMaterial
-              color={obs.color || '#1e293b'}
-              metalness={0.65}
-              roughness={0.4}
+              color={obs.color || (isDesert ? '#78350f' : isArctic ? '#334155' : '#1e293b')}
+              metalness={isNeon || isIndustrial ? 0.75 : 0.3}
+              roughness={0.35}
             />
           </mesh>
-          {/* Neon Edge Highlight */}
-          <mesh position={[0, obs.sizeY / 2, 0]}>
-            <boxGeometry args={[obs.sizeX + 0.05, 0.08, obs.sizeZ + 0.05]} />
-            <meshBasicMaterial color={obs.color ? '#00f0ff' : '#38bdf8'} />
+          {/* Neon / Accent Trim Outline on Top of Obstacle */}
+          <mesh position={[0, obs.sizeY / 2 + 0.02, 0]}>
+            <boxGeometry args={[obs.sizeX + 0.05, 0.06, obs.sizeZ + 0.05]} />
+            <meshBasicMaterial color={gridMain} />
           </mesh>
         </group>
       ))}
 
-      {/* Jump Pads */}
+      {/* 6. Kinetic Jump Pads */}
       <group ref={jumpPadsRef}>
-        {mapDef.jumpPads.map((pad, idx) => (
+        {(mapDef.jumpPads || []).map((pad, idx) => (
           <group key={`pad_${idx}`} position={[pad.x, pad.y, pad.z]}>
-            {/* Pad Base */}
             <mesh position={[0, 0.05, 0]}>
-              <cylinderGeometry args={[pad.radius, pad.radius + 0.2, 0.1, 16]} />
+              <cylinderGeometry args={[pad.radius, pad.radius + 0.25, 0.12, 16]} />
               <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
             </mesh>
-            {/* Pulsing Energy Ring */}
-            <mesh position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[pad.radius * 0.4, pad.radius * 0.85, 16]} />
+            <mesh position={[0, 0.13, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[pad.radius * 0.35, pad.radius * 0.85, 16]} />
               <meshBasicMaterial color="#10b981" side={THREE.DoubleSide} />
             </mesh>
-            {/* Upward Energy Beacon Light */}
-            <pointLight color="#10b981" intensity={2.5} distance={7} position={[0, 0.8, 0]} />
+            <pointLight color="#10b981" intensity={2.8} distance={8} position={[0, 0.8, 0]} />
           </group>
         ))}
       </group>

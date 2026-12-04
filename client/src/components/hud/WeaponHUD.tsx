@@ -7,64 +7,119 @@ import { GameModeId } from '../../../../shared/src/gameModes';
 
 export const WeaponHUD: React.FC = () => {
   const currentWeapon = useGameStore((s) => s.currentWeapon);
+  const primaryWeapon = useGameStore((s) => s.primaryWeapon);
+  const secondaryWeapon = useGameStore((s) => s.secondaryWeapon);
   const ammo = useGameStore((s) => s.ammo);
+  const reserveAmmo = useGameStore((s) => s.reserveAmmo);
   const isReloading = useGameStore((s) => s.isReloading);
   const gameMode = useGameStore((s) => s.gameMode);
   const gunGameLevel = useGameStore((s) => s.gunGameLevel);
   const isDead = useGameStore((s) => s.isDead);
   const matchStatus = useGameStore((s) => s.matchStatus);
+  const roundPhase = useGameStore((s) => s.roundPhase);
 
   if (isDead || matchStatus !== 'in_progress') return null;
 
-  const weaponDef = WEAPON_REGISTRY[currentWeapon] || WEAPON_REGISTRY[WeaponId.PULSE_RIFLE];
+  const weaponDef = WEAPON_REGISTRY[currentWeapon] || WEAPON_REGISTRY[WeaponId.SIDEARM];
+  const primaryDef = primaryWeapon ? WEAPON_REGISTRY[primaryWeapon as WeaponId] : null;
+  const secondaryDef = secondaryWeapon ? WEAPON_REGISTRY[secondaryWeapon as WeaponId] : WEAPON_REGISTRY[WeaponId.SIDEARM];
   const maxAmmo = weaponDef.magazineSize;
   const isLowAmmo = ammo <= Math.ceil(maxAmmo * 0.25);
+  const isOutOfReserve = reserveAmmo <= 0;
 
   return (
-    <div className="pointer-events-none fixed bottom-6 right-8 z-30 flex flex-col items-end gap-1.5 select-none">
-      {/* Gun Game Progression Tier */}
-      {gameMode === GameModeId.GUN_GAME && (
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold tracking-widest shadow-glow-amber">
-          <span>TIER {gunGameLevel + 1} / 5</span>
+    <div className="pointer-events-none fixed bottom-6 right-8 z-30 flex flex-col items-end gap-1.5 select-none font-mono">
+      {/* Weapon Slots Indicator */}
+      {gameMode !== GameModeId.GUN_GAME && (
+        <div className="flex items-center gap-2 mb-1">
+          <div
+            className={`flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold border transition-all ${
+              currentWeapon === primaryWeapon
+                ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-glow-cyan'
+                : 'bg-slate-900/80 border-slate-800 text-slate-400'
+            }`}
+          >
+            <span className="text-cyan-400">[1]</span>
+            <span>{primaryDef ? primaryDef.name : 'EMPTY'}</span>
+          </div>
+
+          <div
+            className={`flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold border transition-all ${
+              currentWeapon === secondaryWeapon
+                ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-glow-cyan'
+                : 'bg-slate-900/80 border-slate-800 text-slate-400'
+            }`}
+          >
+            <span className="text-cyan-400">[2]</span>
+            <span>{secondaryDef ? secondaryDef.name : 'SIDEARM'}</span>
+          </div>
         </div>
       )}
 
-      {/* Main Ammo Display */}
-      <div className="flex items-baseline gap-3 px-5 py-3 rounded-lg bg-slate-900/85 backdrop-blur-md border border-slate-750 shadow-2xl">
+      {/* Gun Game Progression Tier */}
+      {gameMode === GameModeId.GUN_GAME && (
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold tracking-widest shadow-glow-amber text-xs">
+          <span>TIER {gunGameLevel + 1} / 6</span>
+        </div>
+      )}
+
+      {/* Buy Phase Prompt Hint */}
+      {roundPhase === 'buy_phase' && (
+        <div className="flex items-center gap-2 px-3 py-1 rounded bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-bold shadow-glow-cyan animate-pulse">
+          <span>PRESS [B] TO REQUISITION WEAPONS</span>
+        </div>
+      )}
+
+      {/* Main Ammo & Weapon Card */}
+      <div className="flex items-baseline gap-4 px-5 py-3 rounded-xl bg-slate-900/90 backdrop-blur-md border border-slate-750 shadow-2xl">
         <div className="flex flex-col items-end">
           <div className="flex items-center gap-2">
             <span
               className="w-2.5 h-2.5 rounded-full"
               style={{
                 backgroundColor: weaponDef.visual.neonColor,
-                boxShadow: `0 0 8px ${weaponDef.visual.neonColor}`,
+                boxShadow: `0 0 10px ${weaponDef.visual.neonColor}`,
               }}
             />
-            <span className="font-mono text-xs uppercase font-extrabold tracking-widest text-slate-300">
+            <span className="font-mono text-xs uppercase font-extrabold tracking-widest text-slate-200">
               {weaponDef.name}
             </span>
           </div>
-          <span className="font-mono text-[10px] text-slate-400 uppercase tracking-wider">
-            {weaponDef.type}
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider">
+            {weaponDef.category} • {weaponDef.type}
           </span>
         </div>
 
-        {/* Numbers */}
-        <div className="flex items-baseline gap-1 font-mono font-black">
+        {/* Ammo Counter */}
+        <div className="flex items-baseline gap-1.5 font-black">
           {isReloading ? (
-            <span className="text-amber-400 text-3xl tracking-widest animate-pulse font-extrabold">
+            <span className="text-amber-400 text-2xl tracking-widest animate-pulse font-extrabold">
               RELOADING...
             </span>
           ) : (
             <>
               <span
                 className={`text-5xl tracking-tighter ${
-                  isLowAmmo ? 'text-rose-500 animate-pulse' : 'text-cyan-400'
+                  ammo === 0
+                    ? 'text-rose-500 animate-pulse'
+                    : isLowAmmo
+                    ? 'text-amber-400'
+                    : 'text-cyan-400'
                 }`}
               >
                 {ammo}
               </span>
-              <span className="text-xl text-slate-500 font-medium">/{maxAmmo}</span>
+              <span className="text-xl text-slate-500 font-semibold">/{maxAmmo}</span>
+              <div className="flex flex-col ml-2 text-left">
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-bold">RESERVE</span>
+                <span
+                  className={`text-sm font-extrabold ${
+                    isOutOfReserve ? 'text-rose-500' : 'text-slate-300'
+                  }`}
+                >
+                  {reserveAmmo}
+                </span>
+              </div>
             </>
           )}
         </div>

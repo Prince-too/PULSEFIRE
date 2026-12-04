@@ -99,6 +99,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
           </label>
           <div className="flex gap-2">
             <Input
+              data-testid="join-room-code-input"
               placeholder="e.g. 7X4K9Q"
               value={inputCode}
               onChange={(e) => setInputCode(e.target.value.toUpperCase())}
@@ -107,6 +108,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
               className="uppercase tracking-widest text-lg font-bold"
             />
             <Button
+              data-testid="join-room-submit"
               variant="cyan"
               size="md"
               disabled={isLoading || !inputCode.trim()}

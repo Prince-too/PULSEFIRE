@@ -7,7 +7,8 @@ import { Badge } from '../ui/Badge';
 import { colyseusManager } from '../../game/network/ColyseusManager';
 import { GameModeId, GAME_MODE_REGISTRY } from '../../../../shared/src/gameModes';
 import { MapId, MAP_REGISTRY } from '../../../../shared/src/maps';
-import { Users, Copy, Check, Play, ShieldAlert, ArrowLeft, Send } from 'lucide-react';
+import { CharacterId, CHARACTER_REGISTRY } from '../../../../shared/src/characters';
+import { Users, Copy, Check, Play, ShieldAlert, ArrowLeft, Send, Zap, Shield } from 'lucide-react';
 
 interface LobbyViewProps {
   onLeave: () => void;
@@ -22,11 +23,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
   const gameMode = useGameStore((s) => s.gameMode);
   const scoreLimit = useGameStore((s) => s.scoreLimit);
   const myName = useGameStore((s) => s.playerName);
+  const selectedCharacterId = useGameStore((s) => s.characterId);
+  const setCharacterId = useGameStore((s) => s.setCharacterId);
 
   const [copied, setCopied] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<Array<{ sender: string; text: string }>>([
-    { sender: 'SYSTEM', text: 'Sector lobby initialized. Prepare equipment and ready up.' },
+    { sender: 'SYSTEM', text: 'Sector lobby initialized. Requisition equipment and ready up.' },
   ]);
 
   const handleCopyLink = () => {
@@ -54,8 +57,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
     colyseusManager.startMatch();
   };
 
-  const currentMap = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_FACTORY];
-  const currentMode = GAME_MODE_REGISTRY[gameMode] || GAME_MODE_REGISTRY[GameModeId.FFA];
+  const handleSelectCharacter = (charId: CharacterId) => {
+    setCharacterId(charId);
+    colyseusManager.sendSelectCharacter(charId);
+  };
+
+  const currentMap = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
+  const currentMode = GAME_MODE_REGISTRY[gameMode] || GAME_MODE_REGISTRY[GameModeId.TACTICAL];
 
   return (
     <div className="relative w-full h-full flex flex-col p-8 arcade-grid-bg text-slate-100 font-mono">
@@ -76,7 +84,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
               <span className="text-xl font-black tracking-widest text-cyan-400 uppercase">
                 SECTOR LOBBY:
               </span>
-              <span className="text-2xl font-black tracking-widest text-slate-100 bg-slate-900 px-3 py-0.5 rounded border border-cyan-500/40 neon-border-cyan">
+              <span
+                data-testid="lobby-room-code"
+                className="text-2xl font-black tracking-widest text-slate-100 bg-slate-900 px-3 py-0.5 rounded border border-cyan-500/40 neon-border-cyan"
+              >
                 {roomCode}
               </span>
             </div>
@@ -99,32 +110,40 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
 
       {/* Main Grid Content */}
       <div className="flex-1 grid grid-cols-12 gap-6 pt-6 overflow-hidden">
-        {/* Left 7 Columns: Player Roster */}
-        <div className="col-span-7 flex flex-col gap-4 bg-arcade-darker/90 border border-slate-800 rounded-lg p-5 overflow-hidden">
+        {/* Left 6 Columns: Player Roster & Operators */}
+        <div className="col-span-6 flex flex-col gap-4 bg-arcade-darker/90 border border-slate-800 rounded-lg p-5 overflow-hidden">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-              <Users size={16} className="text-cyan-400" /> ACTIVE OPERATORS ({players.length}/20)
+              <Users size={16} className="text-cyan-400" /> ACTIVE ROSTER ({players.length}/20)
             </h2>
             <span className="text-[11px] text-slate-500">
               {players.filter((p) => p.isReady).length} READY
             </span>
           </div>
 
+          {/* Player list */}
           <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-2">
             {players.map((player) => {
               const isMe = player.name === myName;
+              const charDef = (CHARACTER_REGISTRY as Record<string, any>)[player.characterId] || CHARACTER_REGISTRY[CharacterId.SCOUT];
 
               return (
                 <div
                   key={player.id}
-                  className={`p-3 rounded border flex items-center justify-between transition-colors ${
+                  className={`p-3 rounded-lg border flex items-center justify-between transition-colors ${
                     isMe
                       ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-200'
                       : 'bg-slate-900 border-slate-800 text-slate-300'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300">
+                    <div
+                      className="w-9 h-9 rounded-lg border flex items-center justify-center font-bold text-slate-200"
+                      style={{
+                        backgroundColor: `${charDef.accentColor}22`,
+                        borderColor: `${charDef.accentColor}88`,
+                      }}
+                    >
                       {player.name.substring(0, 2).toUpperCase()}
                     </div>
                     <div className="flex flex-col">
@@ -133,11 +152,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
                         {player.isHost && <Badge variant="amber" size="sm">HOST</Badge>}
                         {isMe && <Badge variant="cyan" size="sm">YOU</Badge>}
                       </div>
-                      {gameMode === GameModeId.TDM && (
-                        <span className="text-[10px] text-slate-400 uppercase">
-                          TEAM: {player.team}
-                        </span>
-                      )}
+                      <span className="text-[11px] text-slate-400">
+                        {charDef.name} ({charDef.role}) • {player.team ? `TEAM ${player.team.toUpperCase()}` : 'FREE AGENT'}
+                      </span>
                     </div>
                   </div>
 
@@ -148,7 +165,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
                       </span>
                     ) : (
                       <span className="px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 text-xs tracking-wider">
-                        PREPARING
+                        ARMING
                       </span>
                     )}
                   </div>
@@ -157,19 +174,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
             })}
           </div>
 
-          {/* Player Actions / Ready Toggle */}
+          {/* Ready & Deploy Action Bar */}
           <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
             <Button
+              data-testid="ready-button"
               variant={isReady ? 'ghost' : 'emerald'}
               size="lg"
               className="flex-1 mr-4"
               onClick={handleReadyToggle}
             >
-              {isReady ? 'UNREADY' : 'READY UP'}
+              {isReady ? 'UNREADY' : 'CONFIRM LOADOUT (READY)'}
             </Button>
 
             {isHost && (
               <Button
+                data-testid="start-match-button"
                 variant="cyan"
                 size="lg"
                 className="flex-1"
@@ -182,47 +201,66 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
           </div>
         </div>
 
-        {/* Right 5 Columns: Map/Mode Settings & Tactical Chat */}
-        <div className="col-span-5 flex flex-col gap-6">
-          {/* Match Settings Card */}
-          <div className="bg-arcade-darker/90 border border-slate-800 rounded-lg p-5 flex flex-col gap-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300">
-              MISSION PARAMETERS
+        {/* Right 6 Columns: Operator Selection & Chat */}
+        <div className="col-span-6 flex flex-col gap-4 overflow-hidden">
+          {/* Operator Character Selection */}
+          <div className="bg-arcade-darker/90 border border-slate-800 rounded-lg p-4 flex flex-col gap-2">
+            <h3 className="text-xs font-extrabold uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
+              <Zap size={14} /> SELECT YOUR TACTICAL OPERATOR
             </h3>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded bg-slate-900 border border-slate-800">
-                <span className="text-slate-500 block uppercase text-[10px]">Game Mode</span>
-                <span className="font-bold text-cyan-400 text-sm mt-0.5">{currentMode.name}</span>
-              </div>
-              <div className="p-3 rounded bg-slate-900 border border-slate-800">
-                <span className="text-slate-500 block uppercase text-[10px]">Arena Map</span>
-                <span className="font-bold text-cyan-400 text-sm mt-0.5">{currentMap.name}</span>
-              </div>
-              <div className="p-3 rounded bg-slate-900 border border-slate-800">
-                <span className="text-slate-500 block uppercase text-[10px]">Score Threshold</span>
-                <span className="font-bold text-slate-100 text-sm mt-0.5">{scoreLimit} frags</span>
-              </div>
-              <div className="p-3 rounded bg-slate-900 border border-slate-800">
-                <span className="text-slate-500 block uppercase text-[10px]">Server Engine</span>
-                <span className="font-bold text-slate-100 text-sm mt-0.5">Authoritative 30Hz</span>
-              </div>
+            <div className="grid grid-cols-3 gap-2">
+              {Object.values(CHARACTER_REGISTRY).map((c) => {
+                const isSelected = selectedCharacterId === c.id;
+
+                return (
+                  <button
+                    key={c.id}
+                    onClick={() => handleSelectCharacter(c.id)}
+                    className={`p-2.5 rounded-lg border text-left flex flex-col justify-between transition-all ${
+                      isSelected
+                        ? 'border-cyan-400 bg-cyan-500/20 shadow-glow-cyan text-cyan-200'
+                        : 'border-slate-800 bg-slate-900/90 hover:border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-xs">{c.name}</span>
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: c.accentColor }}
+                        />
+                      </div>
+                      <span className="text-[10px] text-slate-400 block">{c.role}</span>
+                    </div>
+
+                    <div className="mt-2 pt-1 border-t border-slate-800/80">
+                      <span className="text-[10px] font-bold text-amber-300 flex items-center gap-1">
+                        <Zap size={10} /> [E] {c.ability.name}
+                      </span>
+                      <span className="text-[9px] text-slate-500 line-clamp-1 mt-0.5">
+                        {c.ability.tagline}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Tactical Chat Box */}
-          <div className="flex-1 bg-arcade-darker/90 border border-slate-800 rounded-lg p-5 flex flex-col justify-between overflow-hidden">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 mb-2">
-              TACTICAL COMMS
+          {/* Tactical Chat */}
+          <div className="flex-1 bg-arcade-darker/90 border border-slate-800 rounded-lg p-4 flex flex-col justify-between overflow-hidden">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+              SECTOR COMMS LOG
             </h3>
 
-            <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-2 text-xs mb-3">
+            <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-1.5 text-xs mb-3">
               {chatMessages.map((msg, i) => (
                 <div key={i} className="flex flex-col">
                   <span className="text-[10px] text-slate-500 font-bold uppercase">
                     {msg.sender}
                   </span>
-                  <span className="text-slate-300">{msg.text}</span>
+                  <span className="text-slate-200">{msg.text}</span>
                 </div>
               ))}
             </div>
@@ -230,7 +268,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
             <form onSubmit={handleSendChat} className="flex gap-2">
               <input
                 type="text"
-                placeholder="Broadcast transmission..."
+                placeholder="Transmit transmission..."
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 className="flex-1 bg-slate-900 border border-slate-750 px-3 py-2 rounded text-xs text-slate-100 outline-none focus:border-cyan-400"

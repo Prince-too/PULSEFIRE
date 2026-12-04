@@ -1,6 +1,7 @@
 import { Schema, MapSchema, ArraySchema, type } from '@colyseus/schema';
 import { PlayerState } from './PlayerState';
 import { ProjectileState } from './ProjectileState';
+import { BarrierState, SmokeState, RecoveryFieldState } from './TacticalEntityState';
 
 export class PulsefireState extends Schema {
   @type('string') roomCode: string = '';
@@ -8,13 +9,21 @@ export class PulsefireState extends Schema {
 
   // Match Status: 'waiting' | 'starting' | 'in_progress' | 'ended'
   @type('string') matchStatus: string = 'waiting';
-  @type('string') mapId: string = 'neon_factory';
-  @type('string') gameMode: string = 'ffa';
+  @type('string') mapId: string = 'neon_district';
+  @type('string') gameMode: string = 'tactical';
+
+  // Tactical Round System: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_ended'
+  @type('string') roundPhase: string = 'waiting';
+  @type('number') currentRound: number = 1;
+  @type('number') roundsToWin: number = 7;
+  @type('number') alphaRoundsWon: number = 0;
+  @type('number') bravoRoundsWon: number = 0;
+  @type('number') phaseTimeRemaining: number = 0;
 
   // Config limits
-  @type('number') maxPlayers: number = 20;
-  @type('number') scoreLimit: number = 20;
-  @type('number') matchDuration: number = 300; // in seconds
+  @type('number') maxPlayers: number = 10;
+  @type('number') scoreLimit: number = 7;
+  @type('number') matchDuration: number = 1200;
   @type('boolean') friendlyFire: boolean = false;
   @type('boolean') isPrivate: boolean = false;
 
@@ -34,4 +43,7 @@ export class PulsefireState extends Schema {
   // Entities
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type([ ProjectileState ]) projectiles = new ArraySchema<ProjectileState>();
+  @type([ BarrierState ]) barriers = new ArraySchema<BarrierState>();
+  @type([ SmokeState ]) smokes = new ArraySchema<SmokeState>();
+  @type([ RecoveryFieldState ]) recoveryFields = new ArraySchema<RecoveryFieldState>();
 }

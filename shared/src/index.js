@@ -15,6 +15,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./weapons"), exports);
+__exportStar(require("./characters"), exports);
 __exportStar(require("./maps"), exports);
 __exportStar(require("./gameModes"), exports);
 __exportStar(require("./protocol"), exports);

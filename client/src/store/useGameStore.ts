@@ -40,6 +40,15 @@ interface GameStore {
   // Match State
   matchStatus: 'waiting' | 'starting' | 'in_progress' | 'ended';
   setMatchStatus: (status: 'waiting' | 'starting' | 'in_progress' | 'ended') => void;
+  roundPhase: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_end';
+  setRoundPhase: (phase: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_end') => void;
+  currentRound: number;
+  setCurrentRound: (r: number) => void;
+  alphaRoundsWon: number;
+  bravoRoundsWon: number;
+  setRoundsWon: (alpha: number, bravo: number) => void;
+  phaseTimeRemaining: number;
+  setPhaseTimeRemaining: (sec: number) => void;
   mapId: MapId;
   setMapId: (map: MapId) => void;
   gameMode: GameModeId;
@@ -54,20 +63,43 @@ interface GameStore {
   bravoScore: number;
   setTeamScores: (alpha: number, bravo: number) => void;
 
-  // Local Combat Status
+  // Local Combat & Tactical Status
   health: number;
   maxHealth: number;
   setHealth: (hp: number) => void;
+  armor: number;
+  maxArmor: number;
+  setArmor: (armor: number, maxArmor?: number) => void;
+  credits: number;
+  setCredits: (credits: number) => void;
+  characterId: string;
+  setCharacterId: (id: string) => void;
+  abilityCooldownSeconds: number;
+  setAbilityCooldownSeconds: (sec: number) => void;
+  isAbilityActive: boolean;
+  setIsAbilityActive: (active: boolean) => void;
+  isCrouching: boolean;
+  setIsCrouching: (crouch: boolean) => void;
   isDead: boolean;
   setIsDead: (dead: boolean) => void;
   currentWeapon: WeaponId;
   setCurrentWeapon: (wep: WeaponId) => void;
+  primaryWeapon: string;
+  setPrimaryWeapon: (wep: string) => void;
+  secondaryWeapon: string;
+  setSecondaryWeapon: (wep: string) => void;
   ammo: number;
   setAmmo: (ammo: number) => void;
+  reserveAmmo: number;
+  setReserveAmmo: (ammo: number) => void;
   isReloading: boolean;
   setIsReloading: (reloading: boolean) => void;
   gunGameLevel: number;
   setGunGameLevel: (level: number) => void;
+  isBuyMenuOpen: boolean;
+  setIsBuyMenuOpen: (open: boolean) => void;
+  spectatorTargetId: string | null;
+  setSpectatorTargetId: (id: string | null) => void;
 
   // Feedback & HUD
   hitmarker: HitmarkerState | null;
@@ -125,15 +157,24 @@ export const useGameStore = create<GameStore>((set) => ({
 
   matchStatus: 'waiting',
   setMatchStatus: (matchStatus) => set({ matchStatus }),
-  mapId: MapId.NEON_FACTORY,
+  roundPhase: 'waiting',
+  setRoundPhase: (roundPhase) => set({ roundPhase }),
+  currentRound: 1,
+  setCurrentRound: (currentRound) => set({ currentRound }),
+  alphaRoundsWon: 0,
+  bravoRoundsWon: 0,
+  setRoundsWon: (alphaRoundsWon, bravoRoundsWon) => set({ alphaRoundsWon, bravoRoundsWon }),
+  phaseTimeRemaining: 0,
+  setPhaseTimeRemaining: (phaseTimeRemaining) => set({ phaseTimeRemaining }),
+  mapId: MapId.NEON_DISTRICT,
   setMapId: (mapId) => set({ mapId }),
-  gameMode: GameModeId.FFA,
+  gameMode: GameModeId.TACTICAL,
   setGameMode: (gameMode) => set({ gameMode }),
   timeRemaining: 300,
   setTimeRemaining: (timeRemaining) => set({ timeRemaining }),
   countdown: 0,
   setCountdown: (countdown) => set({ countdown }),
-  scoreLimit: 20,
+  scoreLimit: 7,
   setScoreLimit: (scoreLimit) => set({ scoreLimit }),
   alphaScore: 0,
   bravoScore: 0,
@@ -142,19 +183,42 @@ export const useGameStore = create<GameStore>((set) => ({
   health: 100,
   maxHealth: 100,
   setHealth: (health) => set({ health }),
+  armor: 0,
+  maxArmor: 100,
+  setArmor: (armor, maxArmor) => set((s) => ({ armor, maxArmor: maxArmor !== undefined ? maxArmor : s.maxArmor })),
+  credits: 800,
+  setCredits: (credits) => set({ credits }),
+  characterId: 'scout',
+  setCharacterId: (characterId) => set({ characterId }),
+  abilityCooldownSeconds: 0,
+  setAbilityCooldownSeconds: (abilityCooldownSeconds) => set({ abilityCooldownSeconds }),
+  isAbilityActive: false,
+  setIsAbilityActive: (isAbilityActive) => set({ isAbilityActive }),
+  isCrouching: false,
+  setIsCrouching: (isCrouching) => set({ isCrouching }),
   isDead: false,
   setIsDead: (isDead) => set({ isDead }),
-  currentWeapon: WeaponId.PULSE_RIFLE,
+  currentWeapon: WeaponId.SIDEARM,
   setCurrentWeapon: (currentWeapon) => {
     const wep = WEAPON_REGISTRY[currentWeapon];
-    set({ currentWeapon, ammo: wep ? wep.magazineSize : 30, isReloading: false });
+    set({ currentWeapon, ammo: wep ? wep.magazineSize : 12, isReloading: false });
   },
-  ammo: 30,
+  primaryWeapon: '',
+  setPrimaryWeapon: (primaryWeapon) => set({ primaryWeapon }),
+  secondaryWeapon: WeaponId.SIDEARM,
+  setSecondaryWeapon: (secondaryWeapon) => set({ secondaryWeapon }),
+  ammo: 12,
   setAmmo: (ammo) => set({ ammo }),
+  reserveAmmo: 48,
+  setReserveAmmo: (reserveAmmo) => set({ reserveAmmo }),
   isReloading: false,
   setIsReloading: (isReloading) => set({ isReloading }),
   gunGameLevel: 0,
   setGunGameLevel: (gunGameLevel) => set({ gunGameLevel }),
+  isBuyMenuOpen: false,
+  setIsBuyMenuOpen: (isBuyMenuOpen) => set({ isBuyMenuOpen }),
+  spectatorTargetId: null,
+  setSpectatorTargetId: (spectatorTargetId) => set({ spectatorTargetId }),
 
   hitmarker: null,
   triggerHitmarker: (isHeadshot, isFatal, damage) => {

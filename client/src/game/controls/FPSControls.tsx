@@ -17,13 +17,17 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
 
   const isDead = useGameStore((s) => s.isDead);
   const matchStatus = useGameStore((s) => s.matchStatus);
+  const roundPhase = useGameStore((s) => s.roundPhase);
   const currentWeapon = useGameStore((s) => s.currentWeapon);
   const ammo = useGameStore((s) => s.ammo);
   const isReloading = useGameStore((s) => s.isReloading);
   const mouseSensitivity = useGameStore((s) => s.mouseSensitivity);
   const setShowScoreboard = useGameStore((s) => s.setShowScoreboard);
+  const isBuyMenuOpen = useGameStore((s) => s.isBuyMenuOpen);
+  const setIsBuyMenuOpen = useGameStore((s) => s.setIsBuyMenuOpen);
+  const abilityCooldown = useGameStore((s) => s.abilityCooldownSeconds);
 
-  // Angles & Kinematics
+  // Look Angles & Pointer Lock
   const yawRef = useRef(0);
   const pitchRef = useRef(0);
   const isLockedRef = useRef(false);
@@ -33,16 +37,17 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
   const isFiringRef = useRef(false);
   const lastShotTimeRef = useRef(0);
   const recoilOffsetRef = useRef(0);
-  const [recoilVisual, setRecoilVisual] = useState(0);
+  const recoilPitchKickRef = useRef(0);
+  const recoilYawKickRef = useRef(0);
   const [isFiringVisual, setIsFiringVisual] = useState(false);
 
-  // Bobbing
+  // Locomotion & bobbing
   const bobTimerRef = useRef(0);
+  const localPosRef = useRef(new THREE.Vector3(0, 1.5, 0));
+  const isCrouchingRef = useRef(false);
 
-  // Local velocity & position prediction for smooth 60-144fps client feel
-  const localPosRef = useRef(new THREE.Vector3(0, 1.2, 0));
-  const localVelRef = useRef(new THREE.Vector3(0, 0, 0));
-  const isGroundedRef = useRef(true);
+  // Spectator index
+  const spectatorIndexRef = useRef(0);
 
   // 1. Pointer Lock & Mouse Look Handlers
   useEffect(() => {
@@ -53,7 +58,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     };
 
     const onMouseMove = (e: MouseEvent) => {
-      if (!isLockedRef.current || isDead) return;
+      if (!isLockedRef.current || isBuyMenuOpen) return;
 
       yawRef.current -= e.movementX * mouseSensitivity;
       pitchRef.current -= e.movementY * mouseSensitivity;
@@ -64,12 +69,19 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     };
 
     const onMouseDown = (e: MouseEvent) => {
+      if (isBuyMenuOpen) return;
+
       if (!isLockedRef.current) {
         canvas.requestPointerLock();
         return;
       }
       if (e.button === 0) {
-        isFiringRef.current = true;
+        if (isDead) {
+          // Click cycles through spectator targets
+          spectatorIndexRef.current += 1;
+        } else {
+          isFiringRef.current = true;
+        }
       }
     };
 
@@ -79,29 +91,88 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       }
     };
 
+    const onWheel = (e: WheelEvent) => {
+      if (isBuyMenuOpen || isDead) return;
+      const store = useGameStore.getState();
+      const primary = store.primaryWeapon;
+      const secondary = store.secondaryWeapon || WeaponId.SIDEARM;
+
+      if (e.deltaY > 0) {
+        // Scroll down -> switch to secondary
+        if (secondary && store.currentWeapon !== secondary) {
+          colyseusManager.sendSwitchWeapon(secondary as WeaponId);
+        }
+      } else if (e.deltaY < 0) {
+        // Scroll up -> switch to primary
+        if (primary && store.currentWeapon !== primary) {
+          colyseusManager.sendSwitchWeapon(primary as WeaponId);
+        }
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       keysRef.current[e.code] = true;
 
+      // Scoreboard
       if (e.code === 'Tab') {
         e.preventDefault();
         setShowScoreboard(true);
       }
 
+      // Reload
       if (e.code === 'KeyR') {
         colyseusManager.sendReload();
       }
 
-      // Weapon switching keys 1-5
-      const weaponMap: Record<string, WeaponId> = {
-        Digit1: WeaponId.PULSE_RIFLE,
-        Digit2: WeaponId.BOOMSTICK,
-        Digit3: WeaponId.RAILSHOT,
-        Digit4: WeaponId.BOUNCE_GUN,
-        Digit5: WeaponId.PLASMA_CANNON,
-      };
+      // Buy Menu Toggle (Key B)
+      if (e.code === 'KeyB') {
+        const store = useGameStore.getState();
+        if (store.roundPhase === 'buy_phase' || store.matchStatus === 'waiting') {
+          setIsBuyMenuOpen(!store.isBuyMenuOpen);
+          if (document.pointerLockElement) {
+            document.exitPointerLock();
+          }
+        }
+      }
 
-      if (weaponMap[e.code]) {
-        colyseusManager.sendSwitchWeapon(weaponMap[e.code]);
+      // Tactical Ability Activation (Key E)
+      if (e.code === 'KeyE') {
+        const store = useGameStore.getState();
+        if (!store.isDead && store.abilityCooldownSeconds <= 0 && store.roundPhase !== 'buy_phase') {
+          const dir = new THREE.Vector3();
+          camera.getWorldDirection(dir);
+          colyseusManager.sendUseAbility(
+            { x: camera.position.x, y: camera.position.y - 0.2, z: camera.position.z },
+            { x: dir.x, y: dir.y, z: dir.z }
+          );
+        }
+      }
+
+      // Crouch Key
+      if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+        isCrouchingRef.current = true;
+      }
+
+      // Weapon switching: 1 (Primary), 2 (Secondary), Q (Quick Toggle)
+      if (e.code === 'Digit1') {
+        const store = useGameStore.getState();
+        if (store.primaryWeapon && store.currentWeapon !== store.primaryWeapon) {
+          colyseusManager.sendSwitchWeapon(store.primaryWeapon as WeaponId);
+        }
+      } else if (e.code === 'Digit2') {
+        const store = useGameStore.getState();
+        const secondary = store.secondaryWeapon || WeaponId.SIDEARM;
+        if (store.currentWeapon !== secondary) {
+          colyseusManager.sendSwitchWeapon(secondary as WeaponId);
+        }
+      } else if (e.code === 'KeyQ') {
+        const store = useGameStore.getState();
+        const primary = store.primaryWeapon;
+        const secondary = store.secondaryWeapon || WeaponId.SIDEARM;
+        if (primary) {
+          const nextWeapon = store.currentWeapon === primary ? secondary : primary;
+          colyseusManager.sendSwitchWeapon(nextWeapon as WeaponId);
+        }
       }
     };
 
@@ -112,12 +183,17 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
         e.preventDefault();
         setShowScoreboard(false);
       }
+
+      if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+        isCrouchingRef.current = false;
+      }
     };
 
     document.addEventListener('pointerlockchange', onPointerLockChange);
     window.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
@@ -126,12 +202,13 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       window.removeEventListener('mousemove', onMouseMove);
       canvas.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [gl, isDead, mouseSensitivity, setShowScoreboard]);
+  }, [gl, isDead, isBuyMenuOpen, mouseSensitivity, setShowScoreboard, setIsBuyMenuOpen, camera]);
 
-  // Synchronize local position with authoritative server state periodically
+  // Frame update
   useFrame((state, delta) => {
     const room = colyseusManager.room;
     if (!room) return;
@@ -139,9 +216,35 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     const myPlayer = room.state.players.get(room.sessionId);
     if (!myPlayer) return;
 
+    // SPECTATOR MODE: When dead, follow surviving teammates smoothly
     if (isDead) {
-      camera.position.set(0, 15, 25);
-      camera.lookAt(0, 0, 0);
+      const allPlayers: any[] = [];
+      const teammatePlayers: any[] = [];
+      room.state.players.forEach((p: any) => {
+        if (!p.isDead && p.id !== room.sessionId) {
+          allPlayers.push(p);
+          if (p.team === myPlayer.team) {
+            teammatePlayers.push(p);
+          }
+        }
+      });
+
+      const targets = teammatePlayers.length > 0 ? teammatePlayers : allPlayers;
+      if (targets.length > 0) {
+        const target = targets[spectatorIndexRef.current % targets.length];
+        const camTarget = new THREE.Vector3(target.x, target.y + 1.6, target.z);
+        // Position camera behind target based on their yaw direction
+        const cos = Math.cos(target.yaw);
+        const sin = Math.sin(target.yaw);
+        const behindOffset = new THREE.Vector3(sin * 3.2, 1.2, cos * 3.2);
+        const desiredPos = camTarget.clone().add(behindOffset);
+        camera.position.lerp(desiredPos, delta * 6);
+        camera.lookAt(target.x, target.y + 1.2, target.z);
+      } else {
+        // Overhead tactical view
+        camera.position.lerp(new THREE.Vector3(0, 22, 18), delta * 4);
+        camera.lookAt(0, 0, 0);
+      }
       return;
     }
 
@@ -156,6 +259,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
 
     const sprint = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
     const jump = Boolean(keys['Space']);
+    const crouch = isCrouchingRef.current;
 
     // Send input packet to authoritative server
     colyseusManager.sendInput({
@@ -163,87 +267,105 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       strafe,
       jump,
       sprint,
+      crouch,
       yaw: yawRef.current,
       pitch: pitchRef.current,
     });
 
-    // Smooth client prediction interpolation toward server authoritative coordinates
-    const targetPos = new THREE.Vector3(myPlayer.x, myPlayer.y + 1.45, myPlayer.z);
-    localPosRef.current.lerp(targetPos, Math.min(1, delta * 25));
+    // Camera height: Standing (1.50m) vs Crouching (1.00m) above ground
+    const eyeHeight = crouch ? 1.00 : 1.50;
+    const targetPos = new THREE.Vector3(myPlayer.x, myPlayer.y + eyeHeight, myPlayer.z);
+    localPosRef.current.lerp(targetPos, Math.min(1, delta * 26));
 
-    // Head bobbing when walking
-    const isMoving = (forward !== 0 || strafe !== 0);
-    if (isMoving && myPlayer.isGrounded) {
+    // Head bobbing
+    const isMoving = forward !== 0 || strafe !== 0;
+    if (isMoving && myPlayer.isGrounded && !crouch) {
       bobTimerRef.current += delta * (sprint ? 16 : 11);
     } else {
-      bobTimerRef.current = THREE.MathUtils.lerp(bobTimerRef.current, 0, delta * 6);
+      bobTimerRef.current = THREE.MathUtils.lerp(bobTimerRef.current, 0, delta * 7);
     }
 
-    const bobY = Math.sin(bobTimerRef.current) * (sprint ? 0.05 : 0.025);
-    const bobX = Math.cos(bobTimerRef.current * 0.5) * (sprint ? 0.03 : 0.015);
+    const bobY = Math.sin(bobTimerRef.current) * (sprint ? 0.045 : 0.02);
+    const bobX = Math.cos(bobTimerRef.current * 0.5) * (sprint ? 0.025 : 0.012);
 
-    // Apply camera rotation
+    // Dynamic recoil spring decay towards rest position
+    recoilPitchKickRef.current = THREE.MathUtils.lerp(recoilPitchKickRef.current, 0, delta * 14);
+    recoilYawKickRef.current = THREE.MathUtils.lerp(recoilYawKickRef.current, 0, delta * 14);
+    recoilOffsetRef.current = THREE.MathUtils.lerp(recoilOffsetRef.current, 0, delta * 15);
+
+    // Apply camera rotation with spring recoil kick
     const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-    euler.x = pitchRef.current + recoilOffsetRef.current * 0.1;
-    euler.y = yawRef.current;
+    euler.x = pitchRef.current + recoilPitchKickRef.current;
+    euler.y = yawRef.current + recoilYawKickRef.current;
     camera.quaternion.setFromEuler(euler);
 
-    // Set camera position with bobbing
+    // Apply camera position
     camera.position.set(
       localPosRef.current.x + bobX,
       localPosRef.current.y + bobY,
       localPosRef.current.z
     );
 
-    // Weapon Recoil recovery spring
-    recoilOffsetRef.current = THREE.MathUtils.lerp(recoilOffsetRef.current, 0, delta * 14);
-    setRecoilVisual(recoilOffsetRef.current);
-
-    // Weapon Firing logic
+    // Weapon Firing logic (strictly server authoritative)
     const now = Date.now();
-    const weaponDef = WEAPON_REGISTRY[currentWeapon] || WEAPON_REGISTRY[WeaponId.PULSE_RIFLE];
+    const weaponDef = WEAPON_REGISTRY[currentWeapon] || WEAPON_REGISTRY[WeaponId.SIDEARM];
     const fireIntervalMs = 1000 / weaponDef.fireRate;
 
-    if (isFiringRef.current && matchStatus === 'in_progress' && !isReloading && ammo > 0) {
+    // Can only shoot during active combat phase, not buy phase or while reloading or empty
+    const canFire =
+      isFiringRef.current &&
+      matchStatus === 'in_progress' &&
+      roundPhase !== 'buy_phase' &&
+      !isReloading &&
+      ammo > 0 &&
+      !isBuyMenuOpen;
+
+    if (canFire) {
       if (now - lastShotTimeRef.current >= fireIntervalMs) {
         lastShotTimeRef.current = now;
 
-        // Apply recoil kick
-        recoilOffsetRef.current = Math.min(1, recoilOffsetRef.current + weaponDef.recoil.kickback * 3.5);
-        pitchRef.current += weaponDef.recoil.pitch;
-        yawRef.current += (Math.random() - 0.5) * weaponDef.recoil.yaw;
+        // Apply recoil kick (spring displaced, automatically recovers to crosshair aim)
+        recoilOffsetRef.current = Math.min(1, recoilOffsetRef.current + weaponDef.recoil.kickback * 3.2);
+        recoilPitchKickRef.current += weaponDef.recoil.pitch;
+        recoilYawKickRef.current += (Math.random() - 0.5) * weaponDef.recoil.yaw;
 
         setIsFiringVisual(true);
-        setTimeout(() => setIsFiringVisual(false), 50);
+        setTimeout(() => setIsFiringVisual(false), 45);
 
         // Calculate fire ray direction
         const dir = new THREE.Vector3();
         camera.getWorldDirection(dir);
 
-        colyseusManager.sendFire(currentWeapon, {
-          x: camera.position.x,
-          y: camera.position.y - 0.1,
-          z: camera.position.z,
-        }, {
-          x: dir.x,
-          y: dir.y,
-          z: dir.z,
-        });
+        colyseusManager.sendFire(
+          currentWeapon,
+          {
+            x: camera.position.x,
+            y: camera.position.y - 0.1,
+            z: camera.position.z,
+          },
+          {
+            x: dir.x,
+            y: dir.y,
+            z: dir.z,
+          }
+        );
 
-        // Trigger local tracer effect
+        // Spawn local tracer effect
         if (onFireTracer) {
-          const tracerStart = camera.position.clone().add(dir.clone().multiplyScalar(0.4));
+          const tracerStart = camera.position.clone().add(dir.clone().multiplyScalar(0.35));
           const tracerEnd = camera.position.clone().add(dir.clone().multiplyScalar(weaponDef.range));
           onFireTracer(tracerStart, tracerEnd, weaponDef.visual.tracerColor);
         }
 
-        // If non-automatic (Boomstick / Railshot / Plasma Cannon), require release
-        if (currentWeapon === WeaponId.BOOMSTICK || currentWeapon === WeaponId.RAILSHOT || currentWeapon === WeaponId.PLASMA_CANNON) {
+        // Semi-auto & single-action weapons require mouse release
+        if (weaponDef.category === 'sidearm' || weaponDef.category === 'shotgun' || weaponDef.category === 'sniper' || weaponDef.category === 'heavy') {
           isFiringRef.current = false;
         }
       }
     }
   });
+
+  if (isDead) return null;
 
   return (
     <group>
@@ -253,7 +375,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
           weaponId={currentWeapon}
           isFiring={isFiringVisual}
           isReloading={isReloading}
-          recoilOffset={recoilVisual}
+          recoilOffset={recoilOffsetRef}
         />
       </primitive>
     </group>

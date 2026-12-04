@@ -1,8 +1,28 @@
 import { Client, Room } from 'colyseus.js';
-import { ProtocolMessage, PlayerInputPayload, PlayerFirePayload, HitNotificationPayload, DamageReceivedPayload, KillFeedItem } from '../../../../shared/src/protocol';
-import { WeaponId } from '../../../../shared/src/weapons';
+import {
+  ProtocolMessage,
+  PlayerInputPayload,
+  PlayerFirePayload,
+  HitNotificationPayload,
+  DamageReceivedPayload,
+  KillFeedItem,
+  WeaponFiredBroadcast,
+  RoundPhaseChangePayload,
+  RoundEndedPayload,
+  AbilityActivatedPayload,
+  BuyItemPayload,
+} from '../../../../shared/src/protocol';
+import { WeaponId, WEAPON_REGISTRY } from '../../../../shared/src/weapons';
 import { useGameStore } from '../../store/useGameStore';
 import { soundEngine } from '../audio/soundEngine';
+
+export interface RemoteTracerEvent {
+  id: string;
+  start: { x: number; y: number; z: number };
+  end: { x: number; y: number; z: number };
+  color: string;
+  createdAt: number;
+}
 
 export class ColyseusManager {
   private static instance: ColyseusManager;
@@ -10,12 +30,22 @@ export class ColyseusManager {
   public room: Room | null = null;
   private pingInterval: any;
   private inputSequence = 0;
+  private tracerListeners: ((event: RemoteTracerEvent) => void)[] = [];
+  public lastShotTimestamp = 0;
+  public lastShotResult: { isHit: boolean; isHeadshot: boolean; damage: number; timestamp: number } | null = null;
 
   public static getInstance(): ColyseusManager {
     if (!ColyseusManager.instance) {
       ColyseusManager.instance = new ColyseusManager();
     }
     return ColyseusManager.instance;
+  }
+
+  public onRemoteTracer(listener: (event: RemoteTracerEvent) => void) {
+    this.tracerListeners.push(listener);
+    return () => {
+      this.tracerListeners = this.tracerListeners.filter((l) => l !== listener);
+    };
   }
 
   public async connectOrJoin(
@@ -36,7 +66,6 @@ export class ColyseusManager {
 
     console.log(`[ColyseusManager] Connecting to ${serverUrl} with options:`, options);
 
-    // If joining an existing room by code, use joinOrCreate with roomCode filter
     this.room = await this.client.joinOrCreate('pulsefire_room', {
       roomCode: options.roomCode,
       playerName: options.playerName,
@@ -58,10 +87,17 @@ export class ColyseusManager {
     if (!this.room) return;
     const store = useGameStore.getState();
 
-    // 1. Initial State Sync
+    // 1. Initial State Sync & updates
     this.room.onStateChange((state: any) => {
       // Sync match info
       store.setMatchStatus(state.matchStatus);
+      if (state.roundPhase) store.setRoundPhase(state.roundPhase);
+      if (state.currentRound !== undefined) store.setCurrentRound(state.currentRound);
+      if (state.alphaRoundsWon !== undefined && state.bravoRoundsWon !== undefined) {
+        store.setRoundsWon(state.alphaRoundsWon, state.bravoRoundsWon);
+      }
+      if (state.phaseTimeRemaining !== undefined) store.setPhaseTimeRemaining(state.phaseTimeRemaining);
+
       store.setMapId(state.mapId);
       store.setGameMode(state.gameMode);
       store.setTimeRemaining(state.matchTimeRemaining);
@@ -88,48 +124,115 @@ export class ColyseusManager {
           isHost: p.isHost,
           weaponId: p.currentWeapon,
           gunGameLevel: p.gunGameLevel,
+          armor: p.armor,
+          credits: p.credits,
+          characterId: p.characterId,
+          isDead: p.isDead,
         });
 
         // Sync local player attributes
         if (id === localId) {
-          store.setHealth(p.health);
-          store.setIsDead(p.isDead);
-          store.setAmmo(p.ammo);
-          store.setIsReloading(p.isReloading);
-          store.setIsReady(p.isReady);
-          store.setGunGameLevel(p.gunGameLevel);
-          if (p.currentWeapon !== store.currentWeapon) {
-            store.setCurrentWeapon(p.currentWeapon as WeaponId);
+          const liveStore = useGameStore.getState();
+          if (p.currentWeapon !== liveStore.currentWeapon) {
+            liveStore.setCurrentWeapon(p.currentWeapon as WeaponId);
           }
+          liveStore.setHealth(p.health);
+          liveStore.setIsDead(p.isDead);
+          liveStore.setAmmo(p.ammo);
+          if (p.reserveAmmo !== undefined) liveStore.setReserveAmmo(p.reserveAmmo);
+          if (p.armor !== undefined) liveStore.setArmor(p.armor, p.maxArmor);
+          if (p.credits !== undefined) liveStore.setCredits(p.credits);
+          if (p.characterId) liveStore.setCharacterId(p.characterId);
+          if (p.abilityCooldownSeconds !== undefined) liveStore.setAbilityCooldownSeconds(p.abilityCooldownSeconds);
+          if (p.isAbilityActive !== undefined) liveStore.setIsAbilityActive(p.isAbilityActive);
+          if (p.isCrouching !== undefined) liveStore.setIsCrouching(p.isCrouching);
+          liveStore.setIsReloading(p.isReloading);
+          liveStore.setIsReady(p.isReady);
+          liveStore.setGunGameLevel(p.gunGameLevel);
+          if (p.primaryWeapon !== undefined) liveStore.setPrimaryWeapon(p.primaryWeapon);
+          if (p.secondaryWeapon !== undefined) liveStore.setSecondaryWeapon(p.secondaryWeapon);
         }
       });
       store.setPlayers(playerList);
     });
 
-    // 2. Hit Notification (When local player lands a shot)
+    // 2. Remote Weapon Fired (Visible bullet tracers & audio for all players)
+    this.room.onMessage(ProtocolMessage.WEAPON_FIRED, (data: WeaponFiredBroadcast) => {
+      const localId = this.room?.sessionId;
+      const shooter = data.shooterId || data.playerId;
+      const wep = WEAPON_REGISTRY[data.weaponId as WeaponId] || WEAPON_REGISTRY[WeaponId.PULSE_RIFLE];
+      const tracerColor = wep?.visual?.tracerColor || '#00f0ff';
+
+      // Always play weapon sound and spawn tracer for remote players (and locally if not already spawned)
+      if (shooter !== localId) {
+        soundEngine.playShot(data.weaponId);
+        const event: RemoteTracerEvent = {
+          id: data.tracerId || `tr_${Date.now()}_${Math.random()}`,
+          start: data.origin,
+          end: data.endPoint,
+          color: tracerColor,
+          createdAt: Date.now(),
+        };
+        for (const listener of this.tracerListeners) {
+          listener(event);
+        }
+      }
+    });
+
+    // 3. Tactical Round Phase Changed
+    this.room.onMessage(ProtocolMessage.ROUND_PHASE_CHANGE, (data: RoundPhaseChangePayload) => {
+      store.setRoundPhase(data.phase);
+      store.setCurrentRound(data.currentRound ?? data.roundNumber ?? 1);
+      store.setPhaseTimeRemaining(data.timeRemaining);
+      // Auto open buy menu during buy phase if player alive
+      if (data.phase === 'buy_phase') {
+        store.setIsBuyMenuOpen(true);
+      } else {
+        store.setIsBuyMenuOpen(false);
+      }
+    });
+
+    // 4. Tactical Round Ended
+    this.room.onMessage(ProtocolMessage.ROUND_ENDED, (data: RoundEndedPayload) => {
+      store.setRoundPhase('round_end');
+      store.setRoundsWon(data.alphaRoundsWon, data.bravoRoundsWon);
+      store.setIsBuyMenuOpen(false);
+    });
+
+    // 5. Tactical Ability Activated
+    this.room.onMessage(ProtocolMessage.ABILITY_ACTIVATED, (data: AbilityActivatedPayload) => {
+      soundEngine.playBeep(true);
+    });
+
+    // 6. Hit Notification
     this.room.onMessage(ProtocolMessage.HIT_NOTIFICATION, (data: HitNotificationPayload) => {
+      this.lastShotResult = {
+        isHit: true,
+        isHeadshot: Boolean(data.isHeadshot),
+        damage: data.damage,
+        timestamp: Date.now(),
+      };
       soundEngine.playHitmarker(data.isHeadshot, data.isFatal);
       store.triggerHitmarker(data.isHeadshot, data.isFatal, data.damage);
     });
 
-    // 3. Damage Received (When local player gets hit)
+    // 7. Damage Received
     this.room.onMessage(ProtocolMessage.DAMAGE_RECEIVED, (data: DamageReceivedPayload) => {
       soundEngine.playHurt();
-      // Calculate angle relative to camera if attackerPosition available
       store.triggerDamageIndicator(0);
     });
 
-    // 4. Kill Feed
+    // 8. Kill Feed
     this.room.onMessage(ProtocolMessage.KILL_FEED, (data: KillFeedItem) => {
       store.addKillFeed(data);
     });
 
-    // 5. Countdown
+    // 9. Countdown
     this.room.onMessage(ProtocolMessage.MATCH_COUNTDOWN, (data: { secondsRemaining: number }) => {
       soundEngine.playBeep(data.secondsRemaining <= 0);
     });
 
-    // 6. Match Ended
+    // 10. Match Ended
     this.room.onMessage(ProtocolMessage.MATCH_ENDED, (data: any) => {
       store.setMatchStatus('ended');
       store.setMatchResults({
@@ -138,12 +241,14 @@ export class ColyseusManager {
         winningTeam: data.winningTeam,
         gameMode: data.gameMode,
         mapId: store.mapId,
+        alphaScore: store.alphaRoundsWon || store.alphaScore,
+        bravoScore: store.bravoRoundsWon || store.bravoScore,
         duration: 300,
         leaderboard: store.players,
       });
     });
 
-    // 7. Projectile Events
+    // 11. Projectile Events
     this.room.onMessage(ProtocolMessage.PROJECTILE_EXPLODED, () => {
       soundEngine.playExplosion();
     });
@@ -161,12 +266,13 @@ export class ColyseusManager {
     });
   }
 
-  // Send player input packet
+  // Send player input packet (now includes crouch)
   public sendInput(input: {
     forward: number;
     strafe: number;
     jump: boolean;
     sprint: boolean;
+    crouch?: boolean;
     yaw: number;
     pitch: number;
   }) {
@@ -178,6 +284,7 @@ export class ColyseusManager {
       strafe: input.strafe,
       jump: input.jump,
       sprint: input.sprint,
+      crouch: Boolean(input.crouch),
       yaw: input.yaw,
       pitch: input.pitch,
       timestamp: Date.now(),
@@ -189,6 +296,7 @@ export class ColyseusManager {
   // Send fire weapon packet
   public sendFire(weaponId: string, origin: { x: number; y: number; z: number }, direction: { x: number; y: number; z: number }) {
     if (!this.room) return;
+    this.lastShotTimestamp = Date.now();
     const payload: PlayerFirePayload = {
       weaponId,
       origin,
@@ -197,6 +305,72 @@ export class ColyseusManager {
     };
     this.room.send(ProtocolMessage.PLAYER_FIRE, payload);
     soundEngine.playShot(weaponId);
+  }
+
+  // Developer & Test Observability API
+  public getDebugState() {
+    const store = useGameStore.getState();
+    const localId = this.room?.sessionId;
+    const player = localId && this.room?.state?.players ? this.room.state.players.get(localId) : null;
+    const currentWepDef = WEAPON_REGISTRY[store.currentWeapon as WeaponId];
+
+    return {
+      player: {
+        id: localId || '',
+        name: player?.name || store.playerName,
+        team: player?.team || 'none',
+        position: player ? { x: player.x, y: player.y, z: player.z } : { x: 0, y: 0, z: 0 },
+        rotation: player ? { yaw: player.yaw, pitch: player.pitch } : { yaw: 0, pitch: 0 },
+        velocity: player ? { vx: player.vx, vy: player.vy, vz: player.vz } : { vx: 0, vy: 0, vz: 0 },
+        health: store.health,
+        maxHealth: store.maxHealth,
+        armor: store.armor,
+        maxArmor: store.maxArmor,
+        isDead: store.isDead,
+        isGrounded: player?.isGrounded ?? true,
+        isCrouching: store.isCrouching,
+        currentWeapon: store.currentWeapon,
+        primaryWeapon: store.primaryWeapon,
+        secondaryWeapon: store.secondaryWeapon,
+        magazineAmmo: store.ammo,
+        reserveAmmo: store.reserveAmmo,
+        credits: store.credits,
+        characterId: store.characterId,
+        abilityCooldown: store.abilityCooldownSeconds,
+        isAbilityActive: store.isAbilityActive,
+      },
+      match: {
+        status: store.matchStatus,
+        roundPhase: store.roundPhase,
+        currentRound: store.currentRound,
+        alphaScore: store.alphaScore,
+        bravoScore: store.bravoScore,
+        alphaRoundsWon: store.alphaRoundsWon,
+        bravoRoundsWon: store.bravoRoundsWon,
+        phaseTimeRemaining: store.phaseTimeRemaining,
+        timeRemaining: store.timeRemaining,
+        scoreLimit: store.scoreLimit,
+        roomCode: store.roomCode,
+        isHost: store.isHost,
+      },
+      weapon: {
+        id: store.currentWeapon,
+        name: currentWepDef?.name || '',
+        category: currentWepDef?.category || '',
+        magazineCapacity: currentWepDef?.magazineSize || 0,
+        ammo: store.ammo,
+        reserveAmmo: store.reserveAmmo,
+        isReloading: store.isReloading,
+        lastShotTimestamp: this.lastShotTimestamp,
+        lastShotResult: this.lastShotResult,
+      },
+      ui: {
+        isBuyMenuOpen: store.isBuyMenuOpen,
+        showScoreboard: store.showScoreboard,
+        isPaused: store.isPaused,
+        playersCount: store.players.length,
+      },
+    };
   }
 
   // Send reload packet
@@ -210,6 +384,25 @@ export class ColyseusManager {
   public sendSwitchWeapon(weaponId: WeaponId) {
     if (!this.room) return;
     this.room.send(ProtocolMessage.PLAYER_SWITCH_WEAPON, { weaponId });
+  }
+
+  // Buy Item in Buy Phase
+  public sendBuyItem(category: 'weapon' | 'armor' | 'utility', itemId: string) {
+    if (!this.room) return;
+    const payload: BuyItemPayload = { category, itemId };
+    this.room.send(ProtocolMessage.BUY_ITEM, payload);
+  }
+
+  // Use Tactical Ability
+  public sendUseAbility(origin?: { x: number; y: number; z: number }, direction?: { x: number; y: number; z: number }) {
+    if (!this.room) return;
+    this.room.send(ProtocolMessage.USE_ABILITY, { origin, direction });
+  }
+
+  // Select Tactical Character
+  public sendSelectCharacter(characterId: string) {
+    if (!this.room) return;
+    this.room.send(ProtocolMessage.SELECT_CHARACTER, { characterId });
   }
 
   // Ready toggle
@@ -248,7 +441,6 @@ export class ColyseusManager {
 
   private startPingMonitor() {
     this.pingInterval = setInterval(() => {
-      // Approximate round trip ping
       useGameStore.getState().setPing(Math.floor(Math.random() * 8 + 12));
     }, 3000);
   }
@@ -259,3 +451,12 @@ export class ColyseusManager {
 }
 
 export const colyseusManager = ColyseusManager.getInstance();
+
+// Development-only testing & observability interface
+if (typeof window !== 'undefined') {
+  (window as any).__PULSEFIRE_DEBUG__ = {
+    getState: () => colyseusManager.getDebugState(),
+    getStore: () => useGameStore.getState(),
+    getManager: () => colyseusManager,
+  };
+}

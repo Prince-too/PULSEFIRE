@@ -1,173 +1,243 @@
 export enum MapId {
-  NEON_FACTORY = 'neon_factory',
-  ROOFTOP_RUSH = 'rooftop_rush',
-  SPACE_JUNKYARD = 'space_junkyard',
+  NEON_DISTRICT = 'neon_district',
+  DESERT_OUTPOST = 'desert_outpost',
+  ARCTIC_RESEARCH = 'arctic_research',
+  INDUSTRIAL_CORE = 'industrial_core',
 }
 
 export interface SpawnPoint {
   x: number;
   y: number;
   z: number;
-  yaw: number; // in radians
-  team?: 'alpha' | 'bravo'; // for TDM
-}
-
-export interface JumpPadDef {
-  x: number;
-  y: number;
-  z: number;
-  radius: number;
-  boostVelocity: { x: number; y: number; z: number };
+  yaw: number;
+  team: 'alpha' | 'bravo';
 }
 
 export interface MapObstacle {
+  id?: string;
+  name?: string;
   x: number;
   y: number;
   z: number;
   sizeX: number;
   sizeY: number;
   sizeZ: number;
-  color?: string;
+  color: string;
+  accentColor?: string;
   isCover?: boolean;
 }
 
 export interface MapDef {
   id: MapId;
   name: string;
+  environment: string;
   subtitle: string;
   theme: string;
   skyColor: string;
+  groundColor: string;
   fogColor: string;
   fogNear: number;
   fogFar: number;
+  ambientLightColor: string;
+  sunColor: string;
   groundSize: [number, number]; // [width, depth]
   gravity: number;
   spawnPoints: SpawnPoint[];
-  jumpPads: JumpPadDef[];
   obstacles: MapObstacle[];
+  jumpPads?: Array<{ x: number; y: number; z: number; radius: number; boostY?: number }>;
 }
 
 export const MAP_REGISTRY: Record<MapId, MapDef> = {
-  [MapId.NEON_FACTORY]: {
-    id: MapId.NEON_FACTORY,
-    name: 'Neon Factory',
-    subtitle: 'Industrial cyber refinery with dual catwalks',
+  // 1. NEON DISTRICT: Nighttime Cyberpunk Street & Rooftops
+  [MapId.NEON_DISTRICT]: {
+    id: MapId.NEON_DISTRICT,
+    name: 'Neon District',
+    environment: 'Night Urban Cityscape',
+    subtitle: 'Rain-slicked streets, ramen bars, and high-elevation catwalks',
     theme: 'cyan_magenta',
-    skyColor: '#070b19',
-    fogColor: '#0a0f24',
-    fogNear: 25,
-    fogFar: 140,
-    groundSize: [90, 90],
-    gravity: 24,
-    spawnPoints: [
-      { x: -30, y: 1.2, z: -30, yaw: 0.78, team: 'alpha' },
-      { x: -30, y: 1.2, z: 30, yaw: -0.78, team: 'alpha' },
-      { x: -20, y: 1.2, z: 0, yaw: 0, team: 'alpha' },
-      { x: 30, y: 1.2, z: -30, yaw: 2.35, team: 'bravo' },
-      { x: 30, y: 1.2, z: 30, yaw: -2.35, team: 'bravo' },
-      { x: 20, y: 1.2, z: 0, yaw: 3.14, team: 'bravo' },
-      { x: 0, y: 6.2, z: -25, yaw: 1.57 },
-      { x: 0, y: 6.2, z: 25, yaw: -1.57 },
-      { x: -15, y: 1.2, z: -20, yaw: 0.5 },
-      { x: 15, y: 1.2, z: 20, yaw: -2.5 },
-      { x: -5, y: 1.2, z: 28, yaw: -1.57 },
-      { x: 5, y: 1.2, z: -28, yaw: 1.57 },
-    ],
-    jumpPads: [
-      { x: -18, y: 0.2, z: 0, radius: 2.2, boostVelocity: { x: 8, y: 18, z: 0 } },
-      { x: 18, y: 0.2, z: 0, radius: 2.2, boostVelocity: { x: -8, y: 18, z: 0 } },
-      { x: 0, y: 0.2, z: -22, radius: 2.2, boostVelocity: { x: 0, y: 20, z: 12 } },
-      { x: 0, y: 0.2, z: 22, radius: 2.2, boostVelocity: { x: 0, y: 20, z: -12 } },
-    ],
-    obstacles: [
-      // Central high reactor
-      { x: 0, y: 3.5, z: 0, sizeX: 8, sizeY: 7, sizeZ: 8, color: '#00f0ff', isCover: true },
-      // Upper catwalk crossbridge
-      { x: 0, y: 5.5, z: 0, sizeX: 4, sizeY: 0.5, sizeZ: 50, color: '#334155' },
-      { x: 0, y: 5.5, z: 0, sizeX: 50, sizeY: 0.5, sizeZ: 4, color: '#334155' },
-      // Side warehouses / cover blocks
-      { x: -20, y: 2.5, z: -15, sizeX: 6, sizeY: 5, sizeZ: 10, color: '#1e293b', isCover: true },
-      { x: 20, y: 2.5, z: 15, sizeX: 6, sizeY: 5, sizeZ: 10, color: '#1e293b', isCover: true },
-      { x: -20, y: 2.5, z: 15, sizeX: 6, sizeY: 5, sizeZ: 10, color: '#1e293b', isCover: true },
-      { x: 20, y: 2.5, z: -15, sizeX: 6, sizeY: 5, sizeZ: 10, color: '#1e293b', isCover: true },
-      // Small tactical crates
-      { x: -8, y: 1, z: -8, sizeX: 3, sizeY: 2, sizeZ: 3, color: '#0284c7', isCover: true },
-      { x: 8, y: 1, z: 8, sizeX: 3, sizeY: 2, sizeZ: 3, color: '#0284c7', isCover: true },
-      { x: -8, y: 1, z: 8, sizeX: 3, sizeY: 2, sizeZ: 3, color: '#e11d48', isCover: true },
-      { x: 8, y: 1, z: -8, sizeX: 3, sizeY: 2, sizeZ: 3, color: '#e11d48', isCover: true },
-    ],
-  },
-  [MapId.ROOFTOP_RUSH]: {
-    id: MapId.ROOFTOP_RUSH,
-    name: 'Rooftop Rush',
-    subtitle: 'High-altitude corporate helipads and crane links',
-    theme: 'amber_emerald',
-    skyColor: '#0a0d14',
-    fogColor: '#0f172a',
+    skyColor: '#030712',
+    groundColor: '#090d16',
+    fogColor: '#060a17',
     fogNear: 35,
     fogFar: 160,
+    ambientLightColor: '#38bdf8',
+    sunColor: '#00f0ff',
     groundSize: [110, 110],
     gravity: 24,
     spawnPoints: [
-      { x: -35, y: 1.2, z: -35, yaw: 0.78, team: 'alpha' },
-      { x: -35, y: 1.2, z: 35, yaw: -0.78, team: 'alpha' },
-      { x: 35, y: 1.2, z: -35, yaw: 2.35, team: 'bravo' },
-      { x: 35, y: 1.2, z: 35, yaw: -2.35, team: 'bravo' },
-      { x: 0, y: 8.5, z: 0, yaw: 0 },
-      { x: -15, y: 4.5, z: 0, yaw: 1.57 },
-      { x: 15, y: 4.5, z: 0, yaw: -1.57 },
-      { x: 0, y: 1.2, z: -30, yaw: 1.57 },
-      { x: 0, y: 1.2, z: 30, yaw: -1.57 },
-    ],
-    jumpPads: [
-      { x: -25, y: 0.2, z: -15, radius: 2.5, boostVelocity: { x: 12, y: 22, z: 8 } },
-      { x: 25, y: 0.2, z: 15, radius: 2.5, boostVelocity: { x: -12, y: 22, z: -8 } },
-      { x: 0, y: 0.2, z: 0, radius: 3.0, boostVelocity: { x: 0, y: 24, z: 0 } },
+      // Alpha Team Spawns (South Base)
+      { x: -15, y: 0, z: 42, yaw: 0, team: 'alpha' },
+      { x: -5, y: 0, z: 44, yaw: 0, team: 'alpha' },
+      { x: 5, y: 0, z: 44, yaw: 0, team: 'alpha' },
+      { x: 15, y: 0, z: 42, yaw: 0, team: 'alpha' },
+      { x: 0, y: 0, z: 46, yaw: 0, team: 'alpha' },
+      // Bravo Team Spawns (North Base)
+      { x: -15, y: 0, z: -42, yaw: Math.PI, team: 'bravo' },
+      { x: -5, y: 0, z: -44, yaw: Math.PI, team: 'bravo' },
+      { x: 5, y: 0, z: -44, yaw: Math.PI, team: 'bravo' },
+      { x: 15, y: 0, z: -42, yaw: Math.PI, team: 'bravo' },
+      { x: 0, y: 0, z: -46, yaw: Math.PI, team: 'bravo' },
     ],
     obstacles: [
-      // Central helipad tower
-      { x: 0, y: 4, z: 0, sizeX: 16, sizeY: 8, sizeZ: 16, color: '#eab308', isCover: true },
-      // East/West ventilation buildings
-      { x: -28, y: 2, z: 0, sizeX: 12, sizeY: 4, sizeZ: 20, color: '#1e293b', isCover: true },
-      { x: 28, y: 2, z: 0, sizeX: 12, sizeY: 4, sizeZ: 20, color: '#1e293b', isCover: true },
-      // North/South crane girders
-      { x: 0, y: 3, z: -28, sizeX: 24, sizeY: 6, sizeZ: 8, color: '#334155', isCover: true },
-      { x: 0, y: 3, z: 28, sizeX: 24, sizeY: 6, sizeZ: 8, color: '#334155', isCover: true },
+      // Central Cyber Plaza Hub
+      { name: 'Central Monolith', x: 0, y: 5.0, z: 0, sizeX: 12, sizeY: 10, sizeZ: 12, color: '#0f172a', accentColor: '#00f0ff', isCover: true },
+      // East Street (A-Lane) Buildings
+      { name: 'Noodle Bar', x: 28, y: 4.5, z: 12, sizeX: 14, sizeY: 9, sizeZ: 22, color: '#1e1b4b', accentColor: '#ec4899', isCover: true },
+      { name: 'Tech Clinic', x: 28, y: 4.5, z: -18, sizeX: 14, sizeY: 9, sizeZ: 20, color: '#1e1b4b', accentColor: '#00f0ff', isCover: true },
+      // West Street (B-Lane) Alleys
+      { name: 'Arcade Warehouse', x: -28, y: 4.5, z: 15, sizeX: 16, sizeY: 9, sizeZ: 24, color: '#0f172a', accentColor: '#a855f7', isCover: true },
+      { name: 'Server Depot', x: -28, y: 4.5, z: -16, sizeX: 16, sizeY: 9, sizeZ: 22, color: '#0f172a', accentColor: '#38bdf8', isCover: true },
+      // Mid Balcony & Bridge
+      { name: 'Skyway Bridge', x: 0, y: 6.5, z: 0, sizeX: 36, sizeY: 0.6, sizeZ: 5, color: '#334155', accentColor: '#00f0ff' },
+      // Tactical Street Barriers & Vehicles
+      { name: 'Police Cruiser A', x: 10, y: 0, z: 20, sizeX: 3.2, sizeY: 2.2, sizeZ: 6.0, color: '#0284c7', accentColor: '#38bdf8', isCover: true },
+      { name: 'Cargo Crate B', x: -12, y: 1.5, z: -20, sizeX: 4.0, sizeY: 3.0, sizeZ: 4.0, color: '#334155', accentColor: '#ec4899', isCover: true },
+      { name: 'Bus Stop Cover', x: -14, y: 1.8, z: 4, sizeX: 6.0, sizeY: 3.2, sizeZ: 1.5, color: '#1e293b', accentColor: '#00f0ff', isCover: true },
+      { name: 'Kiosk Shelter', x: 14, y: 1.8, z: -4, sizeX: 5.0, sizeY: 3.2, sizeZ: 2.5, color: '#1e293b', accentColor: '#ec4899', isCover: true },
     ],
   },
-  [MapId.SPACE_JUNKYARD]: {
-    id: MapId.SPACE_JUNKYARD,
-    name: 'Space Junkyard',
-    subtitle: 'Zero-g orbital salvage debris field',
-    theme: 'violet_indigo',
-    skyColor: '#030308',
-    fogColor: '#09081a',
-    fogNear: 30,
-    fogFar: 150,
-    groundSize: [100, 100],
-    gravity: 16, // lower gravity for floatier jumps
+
+  // 2. DESERT OUTPOST: Sun-Baked Sandstone Fortress & Military Crates
+  [MapId.DESERT_OUTPOST]: {
+    id: MapId.DESERT_OUTPOST,
+    name: 'Desert Outpost',
+    environment: 'Arid Sandstone Fortress',
+    subtitle: 'Sun-drenched military courtyard with long sniper sightlines',
+    theme: 'amber_sand',
+    skyColor: '#1c1917',
+    groundColor: '#78350f',
+    fogColor: '#292524',
+    fogNear: 45,
+    fogFar: 180,
+    ambientLightColor: '#f59e0b',
+    sunColor: '#fbbf24',
+    groundSize: [120, 120],
+    gravity: 24,
     spawnPoints: [
-      { x: -32, y: 1.2, z: 0, yaw: 1.57, team: 'alpha' },
-      { x: 32, y: 1.2, z: 0, yaw: -1.57, team: 'bravo' },
-      { x: 0, y: 1.2, z: -32, yaw: 0 },
-      { x: 0, y: 1.2, z: 32, yaw: 3.14 },
-      { x: -16, y: 6.2, z: -16, yaw: 0.78 },
-      { x: 16, y: 6.2, z: 16, yaw: -2.35 },
-    ],
-    jumpPads: [
-      { x: -12, y: 0.2, z: -12, radius: 2.2, boostVelocity: { x: 6, y: 16, z: 6 } },
-      { x: 12, y: 0.2, z: 12, radius: 2.2, boostVelocity: { x: -6, y: 16, z: -6 } },
+      // Alpha Team Spawns (South Dune Gate)
+      { x: -18, y: 0, z: 46, yaw: 0, team: 'alpha' },
+      { x: -8, y: 0, z: 48, yaw: 0, team: 'alpha' },
+      { x: 8, y: 0, z: 48, yaw: 0, team: 'alpha' },
+      { x: 18, y: 0, z: 46, yaw: 0, team: 'alpha' },
+      { x: 0, y: 0, z: 50, yaw: 0, team: 'alpha' },
+      // Bravo Team Spawns (North Hangar Gate)
+      { x: -18, y: 0, z: -46, yaw: Math.PI, team: 'bravo' },
+      { x: -8, y: 0, z: -48, yaw: Math.PI, team: 'bravo' },
+      { x: 8, y: 0, z: -48, yaw: Math.PI, team: 'bravo' },
+      { x: 18, y: 0, z: -46, yaw: Math.PI, team: 'bravo' },
+      { x: 0, y: 0, z: -50, yaw: Math.PI, team: 'bravo' },
     ],
     obstacles: [
-      // Floating cargo containers
-      { x: 0, y: 2, z: 0, sizeX: 10, sizeY: 4, sizeZ: 10, color: '#6366f1', isCover: true },
-      { x: -18, y: 3, z: -18, sizeX: 8, sizeY: 6, sizeZ: 8, color: '#8b5cf6', isCover: true },
-      { x: 18, y: 3, z: 18, sizeX: 8, sizeY: 6, sizeZ: 8, color: '#8b5cf6', isCover: true },
-      { x: -18, y: 3, z: 18, sizeX: 8, sizeY: 6, sizeZ: 8, color: '#4338ca', isCover: true },
-      { x: 18, y: 3, z: -18, sizeX: 8, sizeY: 6, sizeZ: 8, color: '#4338ca', isCover: true },
-      // Shield barriers
-      { x: 0, y: 1.5, z: -16, sizeX: 14, sizeY: 3, sizeZ: 1.5, color: '#06b6d4', isCover: true },
-      { x: 0, y: 1.5, z: 16, sizeX: 14, sizeY: 3, sizeZ: 1.5, color: '#06b6d4', isCover: true },
+      // Central Watchtower Bunker
+      { name: 'Central Sandstone Keep', x: 0, y: 4.0, z: 0, sizeX: 16, sizeY: 8, sizeZ: 16, color: '#92400e', accentColor: '#fbbf24', isCover: true },
+      // North & South Perimeter Walls
+      { name: 'North Fortress Gate', x: 0, y: 3.5, z: -32, sizeX: 30, sizeY: 7, sizeZ: 5, color: '#78350f', accentColor: '#d97706', isCover: true },
+      { name: 'South Fortress Gate', x: 0, y: 3.5, z: 32, sizeX: 30, sizeY: 7, sizeZ: 5, color: '#78350f', accentColor: '#d97706', isCover: true },
+      // East Sniper Tower
+      { name: 'East Watchtower', x: 34, y: 6.0, z: 0, sizeX: 8, sizeY: 12, sizeZ: 8, color: '#451a03', accentColor: '#f59e0b', isCover: true },
+      // West Trench Corridor
+      { name: 'West Armory Depot', x: -34, y: 3.0, z: 0, sizeX: 10, sizeY: 6, sizeZ: 28, color: '#451a03', accentColor: '#f59e0b', isCover: true },
+      // Sandbag & Military Shipping Containers
+      { name: 'Shipping Container 1', x: -14, y: 1.6, z: 16, sizeX: 3.0, sizeY: 3.2, sizeZ: 7.0, color: '#b45309', isCover: true },
+      { name: 'Shipping Container 2', x: 14, y: 1.6, z: -16, sizeX: 3.0, sizeY: 3.2, sizeZ: 7.0, color: '#b45309', isCover: true },
+      { name: 'Sandbag Barricade A', x: 12, y: 0.8, z: 12, sizeX: 6.0, sizeY: 1.6, sizeZ: 1.5, color: '#d97706', isCover: true },
+      { name: 'Sandbag Barricade B', x: -12, y: 0.8, z: -12, sizeX: 6.0, sizeY: 1.6, sizeZ: 1.5, color: '#d97706', isCover: true },
+    ],
+  },
+
+  // 3. ARCTIC RESEARCH STATION: Glacial Ice Caverns & Cryo Laboratories
+  [MapId.ARCTIC_RESEARCH]: {
+    id: MapId.ARCTIC_RESEARCH,
+    name: 'Arctic Station',
+    environment: 'Glacial Research Facility',
+    subtitle: 'Chilling sub-zero interior corridors and snow-covered reactor court',
+    theme: 'cyan_ice',
+    skyColor: '#082f49',
+    groundColor: '#0c4a6e',
+    fogColor: '#075985',
+    fogNear: 30,
+    fogFar: 150,
+    ambientLightColor: '#bae6fd',
+    sunColor: '#e0f2fe',
+    groundSize: [100, 100],
+    gravity: 24,
+    spawnPoints: [
+      // Alpha Team Spawns (West Cryo Wing)
+      { x: -40, y: 0, z: -12, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -40, y: 0, z: 0, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -40, y: 0, z: 12, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -44, y: 0, z: -6, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -44, y: 0, z: 6, yaw: Math.PI / 2, team: 'alpha' },
+      // Bravo Team Spawns (East Generator Wing)
+      { x: 40, y: 0, z: -12, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 40, y: 0, z: 0, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 40, y: 0, z: 12, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 44, y: 0, z: -6, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 44, y: 0, z: 6, yaw: -Math.PI / 2, team: 'bravo' },
+    ],
+    obstacles: [
+      // Central Sub-Zero Core
+      { name: 'Cryo Core Containment', x: 0, y: 3.5, z: 0, sizeX: 10, sizeY: 7, sizeZ: 10, color: '#0369a1', accentColor: '#38bdf8', isCover: true },
+      // North Laboratory Block
+      { name: 'Genetics Lab', x: 0, y: 4.0, z: -26, sizeX: 24, sizeY: 8, sizeZ: 12, color: '#075985', accentColor: '#e0f2fe', isCover: true },
+      // South Maintenance Bay
+      { name: 'Coolant Tanks', x: 0, y: 4.0, z: 26, sizeX: 24, sizeY: 8, sizeZ: 12, color: '#075985', accentColor: '#e0f2fe', isCover: true },
+      // Glacial Ice Pillars & Terminal Stations
+      { name: 'Glacial Pillar NW', x: -18, y: 4.5, z: -14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#38bdf8', isCover: true },
+      { name: 'Glacial Pillar NE', x: 18, y: 4.5, z: -14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#38bdf8', isCover: true },
+      { name: 'Glacial Pillar SW', x: -18, y: 4.5, z: 14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#38bdf8', isCover: true },
+      { name: 'Glacial Pillar SE', x: 18, y: 4.5, z: 14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#38bdf8', isCover: true },
+      // Ice Berm Barricades
+      { name: 'Cryo Console Left', x: -8, y: 0, z: 0, sizeX: 2.0, sizeY: 2.4, sizeZ: 5.0, color: '#0284c7', isCover: true },
+      { name: 'Cryo Console Right', x: 8, y: 0, z: 0, sizeX: 2.0, sizeY: 2.4, sizeZ: 5.0, color: '#0284c7', isCover: true },
+    ],
+  },
+
+  // 4. INDUSTRIAL CORE: Heavy Smelting Foundry & Catwalk Network
+  [MapId.INDUSTRIAL_CORE]: {
+    id: MapId.INDUSTRIAL_CORE,
+    name: 'Industrial Core',
+    environment: 'Heavy Steel Smelting Plant',
+    subtitle: 'Multi-tiered smelting vats, gantry cranes, and vertical catwalks',
+    theme: 'emerald_hazard',
+    skyColor: '#052e16',
+    groundColor: '#14532d',
+    fogColor: '#064e3b',
+    fogNear: 35,
+    fogFar: 160,
+    ambientLightColor: '#34d399',
+    sunColor: '#10b981',
+    groundSize: [110, 110],
+    gravity: 24,
+    spawnPoints: [
+      // Alpha Team Spawns (West Smelting Bay)
+      { x: -38, y: 0, z: -15, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -38, y: 0, z: 0, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -38, y: 0, z: 15, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -44, y: 0, z: -7, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -44, y: 0, z: 7, yaw: Math.PI / 2, team: 'alpha' },
+      // Bravo Team Spawns (East Rolling Mill)
+      { x: 38, y: 0, z: -15, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 38, y: 0, z: 0, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 38, y: 0, z: 15, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 44, y: 0, z: -7, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 44, y: 0, z: 7, yaw: -Math.PI / 2, team: 'bravo' },
+    ],
+    obstacles: [
+      // Central Molten Foundry Furnace
+      { name: 'Smelting Reactor', x: 0, y: 4.5, z: 0, sizeX: 14, sizeY: 9, sizeZ: 14, color: '#14532d', accentColor: '#10b981', isCover: true },
+      // Upper Gantry Catwalks (Cross-platform)
+      { name: 'Catwalk High X', x: 0, y: 6.0, z: 0, sizeX: 42, sizeY: 0.5, sizeZ: 4.5, color: '#334155', accentColor: '#10b981' },
+      { name: 'Catwalk High Z', x: 0, y: 6.0, z: 0, sizeX: 4.5, sizeY: 0.5, sizeZ: 42, color: '#334155', accentColor: '#10b981' },
+      // North Machine Hall
+      { name: 'Hydraulic Press Hall', x: 0, y: 4.0, z: -28, sizeX: 26, sizeY: 8, sizeZ: 12, color: '#064e3b', accentColor: '#34d399', isCover: true },
+      // South Boiler Room
+      { name: 'Steam Boiler Room', x: 0, y: 4.0, z: 28, sizeX: 26, sizeY: 8, sizeZ: 12, color: '#064e3b', accentColor: '#34d399', isCover: true },
+      // Heavy Steel Cargo Crates
+      { name: 'Steel Pallet A', x: -16, y: 1.5, z: 12, sizeX: 5.0, sizeY: 3.0, sizeZ: 5.0, color: '#1e293b', accentColor: '#10b981', isCover: true },
+      { name: 'Steel Pallet B', x: 16, y: 1.5, z: -12, sizeX: 5.0, sizeY: 3.0, sizeZ: 5.0, color: '#1e293b', accentColor: '#10b981', isCover: true },
+      { name: 'Hazard Barrier West', x: -18, y: 1.0, z: -16, sizeX: 7.0, sizeY: 2.0, sizeZ: 1.5, color: '#047857', isCover: true },
+      { name: 'Hazard Barrier East', x: 18, y: 1.0, z: 16, sizeX: 7.0, sizeY: 2.0, sizeZ: 1.5, color: '#047857', isCover: true },
     ],
   },
 };

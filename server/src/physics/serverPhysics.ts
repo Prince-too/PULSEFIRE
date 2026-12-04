@@ -1,5 +1,6 @@
 import { MapDef, MapObstacle, MAP_REGISTRY, MapId } from '../../../shared/src/maps';
 import { PlayerState } from '../schema/PlayerState';
+import { BarrierState } from '../schema/TacticalEntityState';
 
 export interface Ray {
   origin: { x: number; y: number; z: number };
@@ -11,6 +12,7 @@ export interface RayHit {
   point: { x: number; y: number; z: number };
   distance: number;
   normal?: { x: number; y: number; z: number };
+  hitBarrier?: BarrierState;
 }
 
 export interface PlayerHitResult {
@@ -19,6 +21,7 @@ export interface PlayerHitResult {
   distance: number;
   isHeadshot: boolean;
   hitPoint?: { x: number; y: number; z: number };
+  hitBarrier?: BarrierState;
 }
 
 // Bounding box for obstacles
@@ -79,20 +82,19 @@ function rayIntersectAABB(
   return { hit: true, distance: tmin, normal };
 }
 
-// Ray vs cylinder/capsule for player hitbox
+// Ray vs cylinder/capsule for player hitbox (with dynamic crouch detection)
 function rayIntersectPlayer(
   ray: Ray,
   player: PlayerState
 ): { hit: boolean; distance: number; isHeadshot: boolean; point: { x: number; y: number; z: number } } | null {
-  const radius = 0.55; // player radius in meters
-  const totalHeight = 1.85; // standing player height
-  const headHeightStart = 1.35; // y offset from player ground base
+  const radius = 0.28; // precise tactical player cylinder radius (0.56m diameter)
+  const totalHeight = player.isCrouching ? 1.25 : 1.85;
+  const headHeightStart = player.isCrouching ? 0.95 : 1.50; // true headshot zone
 
   const px = player.x;
   const py = player.y; // player base
   const pz = player.z;
 
-  // Approximate cylinder test in XZ
   const dx = ray.origin.x - px;
   const dz = ray.origin.z - pz;
 
@@ -134,15 +136,15 @@ export class ServerPhysics {
   private mapDef: MapDef;
 
   constructor(mapId: MapId) {
-    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_FACTORY];
+    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
   }
 
   public setMap(mapId: MapId) {
-    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_FACTORY];
+    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
   }
 
-  // Check line of sight against static obstacles & arena floor
-  public checkObstacleCollision(ray: Ray): RayHit | null {
+  // Check line of sight against static obstacles, floor, and dynamic deployable barriers
+  public checkObstacleCollision(ray: Ray, dynamicBarriers?: BarrierState[]): RayHit | null {
     let closestHit: RayHit | null = null;
     let minDistance = ray.maxDistance;
 
@@ -164,7 +166,7 @@ export class ServerPhysics {
       }
     }
 
-    // Obstacle bounding boxes
+    // Static map obstacles
     for (const obs of this.mapDef.obstacles) {
       const min = {
         x: obs.x - obs.sizeX / 2,
@@ -192,19 +194,46 @@ export class ServerPhysics {
       }
     }
 
+    // Dynamic Deployable Barriers
+    if (dynamicBarriers) {
+      const now = Date.now();
+      for (const barrier of dynamicBarriers) {
+        if (barrier.health <= 0 || (barrier.expiresAt > 0 && now >= barrier.expiresAt)) continue;
+
+        const min = { x: barrier.x - 2.0, y: barrier.y, z: barrier.z - 0.25 };
+        const max = { x: barrier.x + 2.0, y: barrier.y + 2.5, z: barrier.z + 0.25 };
+
+        const result = rayIntersectAABB(ray, min, max);
+        if (result && result.distance < minDistance) {
+          minDistance = result.distance;
+          closestHit = {
+            point: {
+              x: ray.origin.x + ray.direction.x * result.distance,
+              y: ray.origin.y + ray.direction.y * result.distance,
+              z: ray.origin.z + ray.direction.z * result.distance,
+            },
+            distance: result.distance,
+            normal: result.normal,
+            hitBarrier: barrier,
+          };
+        }
+      }
+    }
+
     return closestHit;
   }
 
-  // Authoritative hitscan verification against active players
+  // Authoritative hitscan verification against active players and barriers
   public testHitscan(
     shooterId: string,
     shooterTeam: string,
     ray: Ray,
     players: Map<string, PlayerState>,
-    friendlyFire: boolean
+    friendlyFire: boolean,
+    dynamicBarriers?: BarrierState[]
   ): PlayerHitResult {
-    // First find closest obstacle blocking the shot
-    const obstacleHit = this.checkObstacleCollision(ray);
+    // First find closest obstacle or barrier blocking the shot
+    const obstacleHit = this.checkObstacleCollision(ray, dynamicBarriers);
     const maxAllowedDist = obstacleHit ? obstacleHit.distance : ray.maxDistance;
 
     let closestPlayer: PlayerState | null = null;
@@ -235,6 +264,15 @@ export class ServerPhysics {
       };
     }
 
+    if (obstacleHit && obstacleHit.hitBarrier) {
+      return {
+        hit: false,
+        distance: obstacleHit.distance,
+        isHeadshot: false,
+        hitBarrier: obstacleHit.hitBarrier,
+      };
+    }
+
     return {
       hit: false,
       distance: maxAllowedDist,
@@ -252,28 +290,57 @@ export class ServerPhysics {
     };
   }
 
-  // Resolves player collision with solid static map obstacles
-  public resolveObstacleCollision(pos: { x: number; y: number; z: number }, radius = 0.45): { x: number; y: number; z: number } {
+  // Determines the highest solid walkable surface below the player (or 0 for arena floor)
+  public getGroundHeight(pos: { x: number; y: number; z: number }, radius = 0.35): number {
+    let highestY = 0;
+
+    for (const obs of this.mapDef.obstacles) {
+      const halfX = obs.sizeX / 2 + radius;
+      const halfZ = obs.sizeZ / 2 + radius;
+      const topY = obs.y + obs.sizeY / 2;
+
+      // Check horizontal footprint overlap
+      if (Math.abs(pos.x - obs.x) <= halfX && Math.abs(pos.z - obs.z) <= halfZ) {
+        // Player's feet must be at or above the surface (or within a 0.35m step-up / landing tolerance)
+        if (pos.y >= topY - 0.35) {
+          if (topY > highestY) {
+            highestY = topY;
+          }
+        }
+      }
+    }
+
+    return highestY;
+  }
+
+  // Resolves player collision with solid static map obstacles & deployable barriers
+  public resolveObstacleCollision(
+    pos: { x: number; y: number; z: number },
+    radius = 0.35,
+    dynamicBarriers?: BarrierState[]
+  ): { x: number; y: number; z: number } {
     const res = { x: pos.x, y: pos.y, z: pos.z };
 
+    // Static obstacles
     for (const obs of this.mapDef.obstacles) {
       const halfX = obs.sizeX / 2 + radius;
       const halfZ = obs.sizeZ / 2 + radius;
       const minY = obs.y - obs.sizeY / 2;
       const maxY = obs.y + obs.sizeY / 2;
 
-      // Check vertical overlap
-      if (pos.y < minY - 0.2 || pos.y > maxY + 1.8) continue;
+      // If player is standing on or above the top surface, don't push them horizontally!
+      if (pos.y >= maxY - 0.05) continue;
+
+      // If player is entirely below this obstacle (e.g. catwalks, skyways), don't push horizontally
+      if (pos.y + 1.8 <= minY + 0.05) continue;
 
       const dx = res.x - obs.x;
       const dz = res.z - obs.z;
 
       if (Math.abs(dx) < halfX && Math.abs(dz) < halfZ) {
-        // Penetration depth along both axes
         const penX = halfX - Math.abs(dx);
         const penZ = halfZ - Math.abs(dz);
 
-        // Resolve along shallowest penetration axis
         if (penX < penZ) {
           res.x = obs.x + (dx >= 0 ? 1 : -1) * halfX;
         } else {
@@ -282,17 +349,35 @@ export class ServerPhysics {
       }
     }
 
-    return res;
-  }
+    // Dynamic barriers
+    if (dynamicBarriers) {
+      const now = Date.now();
+      for (const barrier of dynamicBarriers) {
+        if (barrier.health <= 0 || (barrier.expiresAt > 0 && now >= barrier.expiresAt)) continue;
 
-  // Check if position steps on a jump pad
-  public checkJumpPads(pos: { x: number; y: number; z: number }): { x: number; y: number; z: number } | null {
-    for (const pad of this.mapDef.jumpPads) {
-      const distSq = (pos.x - pad.x) ** 2 + (pos.z - pad.z) ** 2;
-      if (distSq < pad.radius ** 2 && Math.abs(pos.y - pad.y) < 1.5) {
-        return pad.boostVelocity;
+        const halfX = 2.0 + radius;
+        const halfZ = 0.35 + radius;
+        const maxY = barrier.y + 2.5;
+
+        if (pos.y >= maxY - 0.05) continue;
+        if (pos.y + 1.8 <= barrier.y) continue;
+
+        const dx = res.x - barrier.x;
+        const dz = res.z - barrier.z;
+
+        if (Math.abs(dx) < halfX && Math.abs(dz) < halfZ) {
+          const penX = halfX - Math.abs(dx);
+          const penZ = halfZ - Math.abs(dz);
+
+          if (penX < penZ) {
+            res.x = barrier.x + (dx >= 0 ? 1 : -1) * halfX;
+          } else {
+            res.z = barrier.z + (dz >= 0 ? 1 : -1) * halfZ;
+          }
+        }
       }
     }
-    return null;
+
+    return res;
   }
 }
