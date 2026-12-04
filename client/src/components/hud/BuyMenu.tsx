@@ -4,8 +4,8 @@ import React, { useEffect } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { colyseusManager } from '../../game/network/ColyseusManager';
 import { WEAPON_REGISTRY, WeaponId } from '../../../../shared/src/weapons';
-import { ARMOR_REGISTRY } from '../../../../shared/src/types';
-import { DollarSign, Shield, Zap, X } from 'lucide-react';
+import { ARMOR_REGISTRY, GRENADE_REGISTRY, GrenadeId } from '../../../../shared/src/types';
+import { DollarSign, Shield, Zap, X, Flame } from 'lucide-react';
 
 export const BuyMenu: React.FC = () => {
   const isBuyMenuOpen = useGameStore((s) => s.isBuyMenuOpen);
@@ -17,6 +17,9 @@ export const BuyMenu: React.FC = () => {
   const primaryWeapon = useGameStore((s) => s.primaryWeapon);
   const secondaryWeapon = useGameStore((s) => s.secondaryWeapon);
   const armor = useGameStore((s) => s.armor);
+  const fragGrenades = useGameStore((s) => s.fragGrenades);
+  const flashGrenades = useGameStore((s) => s.flashGrenades);
+  const smokeGrenades = useGameStore((s) => s.smokeGrenades);
   const phaseTimeRemaining = useGameStore((s) => s.phaseTimeRemaining);
 
   const isBuyAllowed = roundPhase === 'buy_phase' || matchStatus === 'waiting';
@@ -65,6 +68,10 @@ export const BuyMenu: React.FC = () => {
 
   const handleBuyArmor = (armorId: string) => {
     colyseusManager.sendBuyItem('armor', armorId);
+  };
+
+  const handleBuyGrenade = (grenadeId: GrenadeId) => {
+    colyseusManager.sendBuyItem('utility', grenadeId);
   };
 
   const weapons = Object.values(WEAPON_REGISTRY);
@@ -237,6 +244,61 @@ export const BuyMenu: React.FC = () => {
                       }`}
                     >
                       {hasThisArmor ? 'EQUIPPED' : canAfford ? 'PURCHASE' : 'NO FUNDS'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Tactical Grenades Catalog */}
+        <div className="flex flex-col gap-2 pt-2 border-t border-slate-800">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <Flame size={14} className="text-amber-400" /> TACTICAL GRENADES
+          </span>
+
+          <div className="grid grid-cols-3 gap-3">
+            {Object.values(GRENADE_REGISTRY).map((grn) => {
+              const ownedCount =
+                grn.id === 'frag' ? fragGrenades : grn.id === 'flash' ? flashGrenades : smokeGrenades;
+              const isFull = ownedCount >= grn.maxCount;
+              const canAfford = credits >= grn.price;
+
+              return (
+                <div
+                  key={grn.id}
+                  data-testid={`grenade-card-${grn.id}`}
+                  className={`p-3 rounded-lg border flex items-center justify-between transition-all ${
+                    ownedCount > 0
+                      ? 'bg-amber-500/10 border-amber-400/60'
+                      : 'bg-slate-900/90 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  <div>
+                    <h4 className="font-bold text-xs text-slate-100">
+                      [{grn.keybind}] {grn.name}
+                    </h4>
+                    <span className="text-[10px] text-slate-400 block">
+                      Owned: {ownedCount}/{grn.maxCount}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="font-black text-emerald-400 text-xs">${grn.price}</span>
+                    <button
+                      data-testid={`buy-grenade-${grn.id}`}
+                      onClick={() => handleBuyGrenade(grn.id)}
+                      disabled={isFull || !canAfford}
+                      className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all ${
+                        isFull
+                          ? 'bg-slate-800 text-slate-500 cursor-default'
+                          : canAfford
+                          ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                          : 'bg-slate-800 text-slate-600 cursor-not-allowed'
+                      }`}
+                    >
+                      {isFull ? 'MAX' : canAfford ? 'BUY' : 'NO FUNDS'}
                     </button>
                   </div>
                 </div>

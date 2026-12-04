@@ -136,11 +136,11 @@ export class ServerPhysics {
   private mapDef: MapDef;
 
   constructor(mapId: MapId) {
-    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
+    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
   }
 
   public setMap(mapId: MapId) {
-    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
+    this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
   }
 
   // Check line of sight against static obstacles, floor, and dynamic deployable barriers

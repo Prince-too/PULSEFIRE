@@ -21,6 +21,7 @@ import { MatchTimer } from '../components/hud/MatchTimer';
 import { Scoreboard } from '../components/hud/Scoreboard';
 import { RespawnScreen } from '../components/hud/RespawnScreen';
 import { BuyMenu } from '../components/hud/BuyMenu';
+import { FlashOverlay } from '../components/hud/FlashOverlay';
 import { DebugOverlay } from '../components/debug/DebugOverlay';
 import { PostMatchScreen } from '../components/postmatch/PostMatchScreen';
 import { Play, PlusCircle, Users, HelpCircle, Settings, User, Wifi, Zap } from 'lucide-react';
@@ -88,6 +89,7 @@ export default function HomePage() {
         <Scoreboard />
         <RespawnScreen />
         <BuyMenu />
+        <FlashOverlay />
         <PostMatchScreen />
         <DebugOverlay />
       </div>

@@ -5,6 +5,7 @@ import { useThree, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from '../../store/useGameStore';
 import { colyseusManager } from '../network/ColyseusManager';
+import { soundEngine } from '../audio/soundEngine';
 import { WeaponModel } from '../weapons/WeaponModel';
 import { WeaponId, WEAPON_REGISTRY } from '../../../../shared/src/weapons';
 
@@ -26,6 +27,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
   const isBuyMenuOpen = useGameStore((s) => s.isBuyMenuOpen);
   const setIsBuyMenuOpen = useGameStore((s) => s.setIsBuyMenuOpen);
   const abilityCooldown = useGameStore((s) => s.abilityCooldownSeconds);
+  const activeGrenade = useGameStore((s) => s.activeGrenade);
 
   // Look Angles & Pointer Lock
   const yawRef = useRef(0);
@@ -43,6 +45,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
 
   // Locomotion & bobbing
   const bobTimerRef = useRef(0);
+  const lastStepTimeRef = useRef(0);
   const localPosRef = useRef(new THREE.Vector3(0, 1.5, 0));
   const isCrouchingRef = useRef(false);
 
@@ -80,6 +83,18 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
           // Click cycles through spectator targets
           spectatorIndexRef.current += 1;
         } else {
+          const store = useGameStore.getState();
+          if (store.activeGrenade && store.matchStatus === 'in_progress' && store.roundPhase !== 'buy_phase') {
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            colyseusManager.sendThrowGrenade(
+              store.activeGrenade,
+              { x: camera.position.x, y: camera.position.y - 0.1, z: camera.position.z },
+              { x: dir.x, y: dir.y, z: dir.z }
+            );
+            store.setActiveGrenade(null);
+            return;
+          }
           isFiringRef.current = true;
         }
       }
@@ -156,22 +171,50 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       // Weapon switching: 1 (Primary), 2 (Secondary), Q (Quick Toggle)
       if (e.code === 'Digit1') {
         const store = useGameStore.getState();
+        store.setActiveGrenade(null);
         if (store.primaryWeapon && store.currentWeapon !== store.primaryWeapon) {
           colyseusManager.sendSwitchWeapon(store.primaryWeapon as WeaponId);
         }
       } else if (e.code === 'Digit2') {
         const store = useGameStore.getState();
+        store.setActiveGrenade(null);
         const secondary = store.secondaryWeapon || WeaponId.SIDEARM;
         if (store.currentWeapon !== secondary) {
           colyseusManager.sendSwitchWeapon(secondary as WeaponId);
         }
       } else if (e.code === 'KeyQ') {
         const store = useGameStore.getState();
+        store.setActiveGrenade(null);
         const primary = store.primaryWeapon;
         const secondary = store.secondaryWeapon || WeaponId.SIDEARM;
         if (primary) {
           const nextWeapon = store.currentWeapon === primary ? secondary : primary;
           colyseusManager.sendSwitchWeapon(nextWeapon as WeaponId);
+        }
+      } else if (e.code === 'Digit3') {
+        const store = useGameStore.getState();
+        if (store.fragGrenades > 0) store.setActiveGrenade('frag');
+      } else if (e.code === 'Digit4') {
+        const store = useGameStore.getState();
+        if (store.flashGrenades > 0) store.setActiveGrenade('flash');
+      } else if (e.code === 'Digit5') {
+        const store = useGameStore.getState();
+        if (store.smokeGrenades > 0) store.setActiveGrenade('smoke');
+      } else if (e.code === 'KeyG') {
+        const store = useGameStore.getState();
+        if (!store.isDead && store.matchStatus === 'in_progress' && store.roundPhase !== 'buy_phase') {
+          const gId = store.activeGrenade
+            || (store.fragGrenades > 0 ? 'frag' : store.flashGrenades > 0 ? 'flash' : store.smokeGrenades > 0 ? 'smoke' : null);
+          if (gId) {
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            colyseusManager.sendThrowGrenade(
+              gId,
+              { x: camera.position.x, y: camera.position.y - 0.1, z: camera.position.z },
+              { x: dir.x, y: dir.y, z: dir.z }
+            );
+            store.setActiveGrenade(null);
+          }
         }
       }
     };
@@ -277,10 +320,16 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     const targetPos = new THREE.Vector3(myPlayer.x, myPlayer.y + eyeHeight, myPlayer.z);
     localPosRef.current.lerp(targetPos, Math.min(1, delta * 26));
 
-    // Head bobbing
+    // Head bobbing & Footstep Audio
     const isMoving = forward !== 0 || strafe !== 0;
     if (isMoving && myPlayer.isGrounded && !crouch) {
       bobTimerRef.current += delta * (sprint ? 16 : 11);
+      const stepNow = Date.now();
+      const stepInterval = sprint ? 290 : 420;
+      if (stepNow - lastStepTimeRef.current >= stepInterval) {
+        lastStepTimeRef.current = stepNow;
+        soundEngine.playFootstep(sprint);
+      }
     } else {
       bobTimerRef.current = THREE.MathUtils.lerp(bobTimerRef.current, 0, delta * 7);
     }
@@ -350,10 +399,11 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
           }
         );
 
-        // Spawn local tracer effect
+        // Spawn local tracer effect from weapon muzzle offset
         if (onFireTracer) {
-          const tracerStart = camera.position.clone().add(dir.clone().multiplyScalar(0.35));
-          const tracerEnd = camera.position.clone().add(dir.clone().multiplyScalar(weaponDef.range));
+          const muzzleOffset = new THREE.Vector3(0.24, -0.18, -0.65).applyQuaternion(camera.quaternion);
+          const tracerStart = camera.position.clone().add(muzzleOffset);
+          const tracerEnd = camera.position.clone().add(dir.clone().multiplyScalar(Math.min(weaponDef.range, 60)));
           onFireTracer(tracerStart, tracerEnd, weaponDef.visual.tracerColor);
         }
 
@@ -373,6 +423,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       <primitive object={camera}>
         <WeaponModel
           weaponId={currentWeapon}
+          activeGrenade={activeGrenade}
           isFiring={isFiringVisual}
           isReloading={isReloading}
           recoilOffset={recoilOffsetRef}

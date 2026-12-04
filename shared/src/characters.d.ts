@@ -14,6 +14,7 @@ export interface CharacterDef {
     tagline: string;
     accentColor: string;
     armorColor: string;
+    secondaryColor: string;
     visorColor: string;
     ability: {
         id: string;

@@ -15,10 +15,13 @@ var ProtocolMessage;
     ProtocolMessage["BUY_ITEM"] = "buy_item";
     ProtocolMessage["SELECT_CHARACTER"] = "select_character";
     ProtocolMessage["USE_ABILITY"] = "use_ability";
+    ProtocolMessage["THROW_GRENADE"] = "throw_grenade";
     // Server -> Client RPC / Broadcasts
     ProtocolMessage["WEAPON_FIRED"] = "weapon_fired";
     ProtocolMessage["ABILITY_ACTIVATED"] = "ability_activated";
     ProtocolMessage["ABILITY_EFFECT_SPAWNED"] = "ability_effect_spawned";
+    ProtocolMessage["GRENADE_DETONATED"] = "grenade_detonated";
+    ProtocolMessage["PLAYER_FLASHED"] = "player_flashed";
     ProtocolMessage["KILL_FEED"] = "kill_feed";
     ProtocolMessage["HIT_NOTIFICATION"] = "hit_notification";
     ProtocolMessage["DAMAGE_RECEIVED"] = "damage_received";

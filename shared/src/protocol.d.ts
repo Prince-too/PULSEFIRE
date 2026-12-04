@@ -10,9 +10,12 @@ export declare enum ProtocolMessage {
     BUY_ITEM = "buy_item",
     SELECT_CHARACTER = "select_character",
     USE_ABILITY = "use_ability",
+    THROW_GRENADE = "throw_grenade",
     WEAPON_FIRED = "weapon_fired",
     ABILITY_ACTIVATED = "ability_activated",
     ABILITY_EFFECT_SPAWNED = "ability_effect_spawned",
+    GRENADE_DETONATED = "grenade_detonated",
+    PLAYER_FLASHED = "player_flashed",
     KILL_FEED = "kill_feed",
     HIT_NOTIFICATION = "hit_notification",
     DAMAGE_RECEIVED = "damage_received",
@@ -96,6 +99,33 @@ export interface AbilityActivatedPayload {
 export interface BuyItemPayload {
     category: 'weapon' | 'armor' | 'utility';
     itemId: string;
+}
+export interface ThrowGrenadePayload {
+    grenadeId: 'frag' | 'flash' | 'smoke';
+    origin: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    direction: {
+        x: number;
+        y: number;
+        z: number;
+    };
+}
+export interface GrenadeDetonatedPayload {
+    id: string;
+    grenadeId: 'frag' | 'flash' | 'smoke';
+    position: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    ownerId: string;
+}
+export interface PlayerFlashedPayload {
+    intensity: number;
+    duration: number;
 }
 export interface RoundPhaseChangePayload {
     phase: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_end';

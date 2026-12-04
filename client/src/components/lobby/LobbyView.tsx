@@ -62,7 +62,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
     colyseusManager.sendSelectCharacter(charId);
   };
 
-  const currentMap = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
+  const currentMap = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
   const currentMode = GAME_MODE_REGISTRY[gameMode] || GAME_MODE_REGISTRY[GameModeId.TACTICAL];
 
   return (

@@ -1,7 +1,7 @@
 import { Schema, MapSchema, ArraySchema, type } from '@colyseus/schema';
 import { PlayerState } from './PlayerState';
 import { ProjectileState } from './ProjectileState';
-import { BarrierState, SmokeState, RecoveryFieldState } from './TacticalEntityState';
+import { BarrierState, SmokeState, RecoveryFieldState, GrenadeState } from './TacticalEntityState';
 
 export class PulsefireState extends Schema {
   @type('string') roomCode: string = '';
@@ -9,7 +9,7 @@ export class PulsefireState extends Schema {
 
   // Match Status: 'waiting' | 'starting' | 'in_progress' | 'ended'
   @type('string') matchStatus: string = 'waiting';
-  @type('string') mapId: string = 'neon_district';
+  @type('string') mapId: string = 'deadlock';
   @type('string') gameMode: string = 'tactical';
 
   // Tactical Round System: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_ended'
@@ -46,4 +46,5 @@ export class PulsefireState extends Schema {
   @type([ BarrierState ]) barriers = new ArraySchema<BarrierState>();
   @type([ SmokeState ]) smokes = new ArraySchema<SmokeState>();
   @type([ RecoveryFieldState ]) recoveryFields = new ArraySchema<RecoveryFieldState>();
+  @type([ GrenadeState ]) grenades = new ArraySchema<GrenadeState>();
 }

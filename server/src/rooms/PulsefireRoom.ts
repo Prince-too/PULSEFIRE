@@ -2,13 +2,14 @@ import { Room, Client } from 'colyseus';
 import { PulsefireState } from '../schema/PulsefireState';
 import { PlayerState } from '../schema/PlayerState';
 import { ProjectileState } from '../schema/ProjectileState';
-import { BarrierState, SmokeState, RecoveryFieldState } from '../schema/TacticalEntityState';
+import { BarrierState, SmokeState, RecoveryFieldState, GrenadeState } from '../schema/TacticalEntityState';
 import { ServerPhysics } from '../physics/serverPhysics';
 import {
   ProtocolMessage,
   PlayerInputPayload,
   PlayerFirePayload,
   BuyItemPayload,
+  ThrowGrenadePayload,
   KillFeedItem,
   WeaponFiredBroadcast,
 } from '../../../shared/src/protocol';
@@ -16,7 +17,7 @@ import { WEAPON_REGISTRY, WeaponId, WeaponDef } from '../../../shared/src/weapon
 import { CHARACTER_REGISTRY, CharacterId } from '../../../shared/src/characters';
 import { MAP_REGISTRY, MapId, SpawnPoint } from '../../../shared/src/maps';
 import { GAME_MODE_REGISTRY, GameModeId, GUN_GAME_PROGRESSION } from '../../../shared/src/gameModes';
-import { ARMOR_REGISTRY } from '../../../shared/src/types';
+import { ARMOR_REGISTRY, GRENADE_REGISTRY, GrenadeId } from '../../../shared/src/types';
 
 export class PulsefireRoom extends Room<PulsefireState> {
   maxClients = 20;
@@ -33,7 +34,7 @@ export class PulsefireRoom extends Room<PulsefireState> {
 
     const roomCode = options.roomCode || Math.random().toString(36).substring(2, 8).toUpperCase();
     this.state.roomCode = roomCode;
-    this.state.mapId = options.mapId || MapId.NEON_DISTRICT;
+    this.state.mapId = options.mapId || MapId.DEADLOCK;
     this.state.gameMode = options.gameMode || GameModeId.TACTICAL;
     this.state.isPrivate = options.isPrivate ?? false;
     this.state.maxPlayers = Math.min(20, Math.max(2, options.maxPlayers || 10));
@@ -326,7 +327,65 @@ export class PulsefireRoom extends Room<PulsefireState> {
           player.isReloading = false;
           console.log(`[Shop] ${player.name} bought ${weaponDef.name}. Remaining credits: $${player.credits}`);
         }
+      } else if (data.category === 'utility') {
+        const gDef = GRENADE_REGISTRY[data.itemId as GrenadeId];
+        if (!gDef || player.credits < gDef.price) return;
+        const currentCount =
+          gDef.id === 'frag' ? player.fragGrenades : gDef.id === 'flash' ? player.flashGrenades : player.smokeGrenades;
+        if (currentCount >= gDef.maxCount) return;
+
+        player.credits -= gDef.price;
+        if (gDef.id === 'frag') player.fragGrenades += 1;
+        else if (gDef.id === 'flash') player.flashGrenades += 1;
+        else player.smokeGrenades += 1;
+        console.log(`[Shop] ${player.name} bought ${gDef.name}. Remaining credits: $${player.credits}`);
       }
+    });
+
+    // 5b. Throw Grenade (`throw_grenade`)
+    this.onMessage(ProtocolMessage.THROW_GRENADE, (client, data: ThrowGrenadePayload) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player || player.isDead) return;
+      if (this.state.matchStatus !== 'in_progress') return;
+      if (this.state.gameMode === GameModeId.TACTICAL && this.state.roundPhase !== 'combat_phase') return;
+
+      const gDef = GRENADE_REGISTRY[data.grenadeId];
+      if (!gDef) return;
+
+      if (data.grenadeId === 'frag') {
+        if (player.fragGrenades <= 0) return;
+        player.fragGrenades -= 1;
+      } else if (data.grenadeId === 'flash') {
+        if (player.flashGrenades <= 0) return;
+        player.flashGrenades -= 1;
+      } else if (data.grenadeId === 'smoke') {
+        if (player.smokeGrenades <= 0) return;
+        player.smokeGrenades -= 1;
+      }
+
+      const dir = { ...data.direction };
+      const mag = Math.hypot(dir.x, dir.y, dir.z) || 1;
+      dir.x /= mag; dir.y /= mag; dir.z /= mag;
+
+      const origin = {
+        x: player.x + dir.x * 0.65,
+        y: player.y + (player.isCrouching ? 0.95 : 1.42) + dir.y * 0.4,
+        z: player.z + dir.z * 0.65,
+      };
+
+      const g = new GrenadeState();
+      g.id = `grn_${this.nextEntityId++}`;
+      g.grenadeId = gDef.id;
+      g.ownerId = player.id;
+      g.ownerTeam = player.team;
+      g.x = origin.x;
+      g.y = origin.y;
+      g.z = origin.z;
+      g.vx = dir.x * gDef.throwSpeed;
+      g.vy = dir.y * gDef.throwSpeed + 4.2;
+      g.vz = dir.z * gDef.throwSpeed;
+      g.fuseAt = Date.now() + gDef.fuseSeconds * 1000;
+      this.state.grenades.push(g);
     });
 
     // 6. Tactical Abilities (`use_ability`)
@@ -570,7 +629,7 @@ export class PulsefireRoom extends Room<PulsefireState> {
 
     if (this.state.matchStatus === 'starting') return;
 
-    const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
+    const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.DEADLOCK];
     const gravity = mapDef.gravity;
 
     // 1. Update Players
@@ -709,6 +768,145 @@ export class PulsefireRoom extends Room<PulsefireState> {
         this.state.projectiles.splice(i, 1);
       }
     }
+
+    // 5. Update Thrown Grenades (Gravity, Bounces, Timed Detonation)
+    for (let i = this.state.grenades.length - 1; i >= 0; i--) {
+      const g = this.state.grenades[i];
+      if (!g) continue;
+
+      const prevX = g.x;
+      const prevY = g.y;
+      const prevZ = g.z;
+
+      g.vy -= 22 * dt;
+      g.x += g.vx * dt;
+      g.y += g.vy * dt;
+      g.z += g.vz * dt;
+
+      // Floor bounce
+      if (g.y <= 0.14) {
+        g.y = 0.14;
+        if (Math.abs(g.vy) > 1.5) {
+          g.vy = -g.vy * 0.42;
+        } else {
+          g.vy = 0;
+        }
+        g.vx *= 0.74;
+        g.vz *= 0.74;
+      }
+
+      // Wall/obstacle bounce
+      const stepDist = Math.hypot(g.x - prevX, g.y - prevY, g.z - prevZ);
+      if (stepDist > 0.001) {
+        const hit = this.physics.checkObstacleCollision(
+          {
+            origin: { x: prevX, y: prevY, z: prevZ },
+            direction: { x: (g.x - prevX) / stepDist, y: (g.y - prevY) / stepDist, z: (g.z - prevZ) / stepDist },
+            maxDistance: stepDist + 0.15,
+          },
+          this.state.barriers as any
+        );
+        if (hit) {
+          g.x = prevX;
+          g.y = prevY;
+          g.z = prevZ;
+          g.vx = -g.vx * 0.48;
+          g.vz = -g.vz * 0.48;
+          g.vy *= 0.65;
+        }
+      }
+
+      if (now >= g.fuseAt) {
+        this.detonateGrenade(g);
+        this.state.grenades.splice(i, 1);
+      }
+    }
+  }
+
+  private hasLineOfSight(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): boolean {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < 0.05) return true;
+    const hit = this.physics.checkObstacleCollision(
+      { origin: a, direction: { x: dx / dist, y: dy / dist, z: dz / dist }, maxDistance: dist },
+      this.state.barriers as any
+    );
+    return !hit;
+  }
+
+  private detonateGrenade(g: GrenadeState) {
+    const pos = { x: g.x, y: g.y, z: g.z };
+    this.broadcast(ProtocolMessage.GRENADE_DETONATED, {
+      id: g.id,
+      grenadeId: g.grenadeId,
+      position: pos,
+      ownerId: g.ownerId,
+    });
+
+    const owner = this.state.players.get(g.ownerId);
+
+    if (g.grenadeId === 'frag') {
+      const gDef = GRENADE_REGISTRY.frag;
+      this.state.players.forEach((p) => {
+        if (p.isDead) return;
+        if (!this.state.friendlyFire && owner && owner.team !== 'none' && p.team === owner.team && p.id !== g.ownerId) {
+          return;
+        }
+        const targetPos = { x: p.x, y: p.y + 1.0, z: p.z };
+        const dist = Math.hypot(targetPos.x - pos.x, targetPos.y - pos.y, targetPos.z - pos.z);
+        if (dist <= gDef.blastRadius && this.hasLineOfSight(pos, targetPos)) {
+          const falloff = Math.max(0.2, 1 - dist / gDef.blastRadius);
+          const dmg = Math.round(gDef.maxDamage * falloff);
+          if (owner) {
+            const fallbackWep = WEAPON_REGISTRY[WeaponId.HEAVY_LAUNCHER];
+            this.applyDamage(owner, p, fallbackWep, false, pos, dmg);
+          }
+        }
+      });
+    } else if (g.grenadeId === 'flash') {
+      const gDef = GRENADE_REGISTRY.flash;
+      this.state.players.forEach((p) => {
+        if (p.isDead) return;
+        const eyePos = { x: p.x, y: p.y + 1.45, z: p.z };
+        const dx = pos.x - eyePos.x;
+        const dy = pos.y - eyePos.y;
+        const dz = pos.z - eyePos.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > gDef.blastRadius || !this.hasLineOfSight(eyePos, pos)) return;
+
+        // Check facing dot product
+        const cosYaw = Math.cos(p.yaw);
+        const sinYaw = Math.sin(p.yaw);
+        const cosPitch = Math.cos(p.pitch);
+        const sinPitch = Math.sin(p.pitch);
+        const lookX = -sinYaw * cosPitch;
+        const lookY = sinPitch;
+        const lookZ = -cosYaw * cosPitch;
+        const dot = (lookX * dx + lookY * dy + lookZ * dz) / Math.max(0.001, dist);
+
+        const distFactor = Math.max(0.25, 1 - dist / gDef.blastRadius);
+        const intensity = dot > 0.2 ? Math.min(1, distFactor * 1.15) : Math.max(0.15, distFactor * 0.35);
+        const duration = Number((gDef.duration * intensity).toFixed(2));
+
+        const targetClient = this.clients.find((c) => c.sessionId === p.id);
+        if (targetClient) {
+          targetClient.send(ProtocolMessage.PLAYER_FLASHED, { intensity, duration });
+        }
+      });
+    } else if (g.grenadeId === 'smoke') {
+      const gDef = GRENADE_REGISTRY.smoke;
+      const smoke = new SmokeState();
+      smoke.id = `smk_${this.nextEntityId++}`;
+      smoke.ownerId = g.ownerId;
+      smoke.x = pos.x;
+      smoke.y = Math.max(0.5, pos.y);
+      smoke.z = pos.z;
+      smoke.radius = gDef.blastRadius;
+      smoke.expiresAt = Date.now() + gDef.duration * 1000;
+      this.state.smokes.push(smoke);
+    }
   }
 
   private detonateProjectile(proj: ProjectileState) {
@@ -838,7 +1036,7 @@ export class PulsefireRoom extends Room<PulsefireState> {
   }
 
   private spawnPlayer(player: PlayerState) {
-    const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
+    const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.DEADLOCK];
     const teamSpawns = mapDef.spawnPoints.filter(sp => sp.team === player.team);
     const candidateSpawns = teamSpawns.length > 0 ? teamSpawns : mapDef.spawnPoints;
     const spawn = candidateSpawns[Math.floor(Math.random() * candidateSpawns.length)] || { x: 0, y: 0, z: 0, yaw: 0 };
@@ -911,6 +1109,9 @@ export class PulsefireRoom extends Room<PulsefireState> {
       p.score = 0;
       p.armor = 0;
       p.credits = 800; // Starting money
+      p.fragGrenades = 0;
+      p.flashGrenades = 0;
+      p.smokeGrenades = 0;
       p.primaryWeapon = '';
       p.secondaryWeapon = WeaponId.SIDEARM;
       p.currentWeapon = WeaponId.SIDEARM;
@@ -936,17 +1137,21 @@ export class PulsefireRoom extends Room<PulsefireState> {
     this.state.roundPhase = 'buy_phase';
     this.state.phaseTimeRemaining = 20; // 20s buy timer
 
-    // Clear active barriers and smokes from previous round
+    // Clear active barriers, smokes, recovery fields & grenades from previous round
     this.state.barriers.clear();
     this.state.smokes.clear();
     this.state.recoveryFields.clear();
+    this.state.grenades.clear();
 
     // Respawn all players at team spawns
     this.state.players.forEach((p) => {
       if (p.isDead) {
-        // Eliminated players lose primary weapon & body armor
+        // Eliminated players lose primary weapon, body armor & grenades
         p.primaryWeapon = '';
         p.armor = 0;
+        p.fragGrenades = 0;
+        p.flashGrenades = 0;
+        p.smokeGrenades = 0;
         p.currentWeapon = p.secondaryWeapon || WeaponId.SIDEARM;
       }
       // Surviving players retain their primary weapon, secondary weapon, and remaining armor!

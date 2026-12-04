@@ -324,6 +324,66 @@ class SoundEngine {
     osc.stop(t + (isGo ? 0.42 : 0.16));
   }
 
+  // 7. Tactical Footsteps (muted when crouching)
+  public playFootstep(isSprint: boolean) {
+    this.init();
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    this.playNoise(isSprint ? 0.055 : 0.045, isSprint ? 0.14 : 0.08);
+  }
+
+  // 8. Operator Ability Activation Sound
+  public playAbility(abilityId: string) {
+    this.init();
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    if (abilityId === 'kinetic_dash') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(220, t);
+      osc.frequency.exponentialRampToValueAtTime(680, t + 0.16);
+    } else if (abilityId === 'deployable_barrier') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(360, t + 0.22);
+    } else if (abilityId === 'recovery_field') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.exponentialRampToValueAtTime(880, t + 0.25);
+    } else {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.exponentialRampToValueAtTime(620, t + 0.18);
+    }
+
+    gain.gain.setValueAtTime(0.28, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.28);
+  }
+
+  // 9. Flashbang Ear Ringing + Concussive Pop
+  public playFlashbang(intensity: number) {
+    this.init();
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    const t = this.ctx.currentTime;
+    this.playNoise(0.18, 0.35 * intensity);
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(3600, t);
+    gain.gain.setValueAtTime(0.18 * intensity, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + Math.max(0.6, 2.2 * intensity));
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 2.3);
+  }
+
   private playClick(time: number, freq: number, duration: number) {
     if (!this.ctx || !this.masterGain) return;
     const osc = this.ctx.createOscillator();

@@ -1,8 +1,8 @@
 export declare enum MapId {
-    NEON_DISTRICT = "neon_district",
-    DESERT_OUTPOST = "desert_outpost",
-    ARCTIC_RESEARCH = "arctic_research",
-    INDUSTRIAL_CORE = "industrial_core"
+    DEADLOCK = "deadlock",
+    MONSOON = "monsoon",
+    DUSTLINE = "dustline",
+    UNDERCURRENT = "undercurrent"
 }
 export interface SpawnPoint {
     x: number;

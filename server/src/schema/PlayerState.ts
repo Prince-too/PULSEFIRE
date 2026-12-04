@@ -45,6 +45,11 @@ export class PlayerState extends Schema {
   @type('number') abilityCooldownSeconds: number = 0;
   @type('boolean') isAbilityActive: boolean = false;
 
+  // Throwable Grenades Inventory
+  @type('number') fragGrenades: number = 0;
+  @type('number') flashGrenades: number = 0;
+  @type('number') smokeGrenades: number = 0;
+
   // Internal authoritative timers and tracking
   lastInputSeq: number = 0;
   lastInputTime: number = 0;

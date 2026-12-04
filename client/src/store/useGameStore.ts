@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { WeaponId, WEAPON_REGISTRY } from '../../../shared/src/weapons';
 import { MapId } from '../../../shared/src/maps';
 import { GameModeId } from '../../../shared/src/gameModes';
-import { KillFeedItem, MatchResults, PlayerSummary } from '../../../shared/src';
+import { KillFeedItem, MatchResults, PlayerSummary, GrenadeId } from '../../../shared/src';
 
 export interface HitmarkerState {
   active: boolean;
@@ -100,6 +100,14 @@ interface GameStore {
   setIsBuyMenuOpen: (open: boolean) => void;
   spectatorTargetId: string | null;
   setSpectatorTargetId: (id: string | null) => void;
+  fragGrenades: number;
+  flashGrenades: number;
+  smokeGrenades: number;
+  setGrenades: (frag: number, flash: number, smoke: number) => void;
+  activeGrenade: GrenadeId | null;
+  setActiveGrenade: (g: GrenadeId | null) => void;
+  flashEffect: { intensity: number; duration: number; timestamp: number } | null;
+  triggerFlash: (intensity: number, duration: number) => void;
 
   // Feedback & HUD
   hitmarker: HitmarkerState | null;
@@ -166,7 +174,7 @@ export const useGameStore = create<GameStore>((set) => ({
   setRoundsWon: (alphaRoundsWon, bravoRoundsWon) => set({ alphaRoundsWon, bravoRoundsWon }),
   phaseTimeRemaining: 0,
   setPhaseTimeRemaining: (phaseTimeRemaining) => set({ phaseTimeRemaining }),
-  mapId: MapId.NEON_DISTRICT,
+  mapId: MapId.DEADLOCK,
   setMapId: (mapId) => set({ mapId }),
   gameMode: GameModeId.TACTICAL,
   setGameMode: (gameMode) => set({ gameMode }),
@@ -219,6 +227,16 @@ export const useGameStore = create<GameStore>((set) => ({
   setIsBuyMenuOpen: (isBuyMenuOpen) => set({ isBuyMenuOpen }),
   spectatorTargetId: null,
   setSpectatorTargetId: (spectatorTargetId) => set({ spectatorTargetId }),
+  fragGrenades: 0,
+  flashGrenades: 0,
+  smokeGrenades: 0,
+  setGrenades: (fragGrenades, flashGrenades, smokeGrenades) =>
+    set({ fragGrenades, flashGrenades, smokeGrenades }),
+  activeGrenade: null,
+  setActiveGrenade: (activeGrenade) => set({ activeGrenade }),
+  flashEffect: null,
+  triggerFlash: (intensity, duration) =>
+    set({ flashEffect: { intensity, duration, timestamp: Date.now() } }),
 
   hitmarker: null,
   triggerHitmarker: (isHeadshot, isFatal, damage) => {

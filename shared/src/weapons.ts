@@ -77,27 +77,27 @@ export const WEAPON_REGISTRY: Record<WeaponId, WeaponDef> = {
     id: WeaponId.PULSE_RIFLE,
     name: 'Pulse Carbine',
     category: 'rifle',
-    tagline: 'Standard-issue rapid-fire kinetic assault rifle',
+    tagline: 'Dependable high-precision kinetic assault rifle',
     price: 2100,
     type: 'hitscan',
-    damage: 22,
-    spread: 0.012,
-    headshotMultiplier: 1.8, // ~40 headshot
-    fireRate: 10.0, // 600 RPM
+    damage: 25,
+    spread: 0.011,
+    headshotMultiplier: 1.75, // 44 headshot
+    fireRate: 9.75, // 585 RPM
     magazineSize: 30,
     defaultReserveAmmo: 90,
     maxReserveAmmo: 120,
     reloadTime: 1.8,
     range: 120,
     recoil: {
-      pitch: 0.024,
-      yaw: 0.01,
+      pitch: 0.022,
+      yaw: 0.009,
       kickback: 0.065,
     },
     visual: {
-      primaryColor: '#0f172a',
-      neonColor: '#00f0ff',
-      tracerColor: '#38bdf8',
+      primaryColor: '#e2e8f0',
+      neonColor: '#f59e0b',
+      tracerColor: '#fbbf24',
       barrelLength: 0.72,
     },
   },

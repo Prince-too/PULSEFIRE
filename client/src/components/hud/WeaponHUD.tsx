@@ -17,6 +17,10 @@ export const WeaponHUD: React.FC = () => {
   const isDead = useGameStore((s) => s.isDead);
   const matchStatus = useGameStore((s) => s.matchStatus);
   const roundPhase = useGameStore((s) => s.roundPhase);
+  const fragGrenades = useGameStore((s) => s.fragGrenades);
+  const flashGrenades = useGameStore((s) => s.flashGrenades);
+  const smokeGrenades = useGameStore((s) => s.smokeGrenades);
+  const activeGrenade = useGameStore((s) => s.activeGrenade);
 
   if (isDead || matchStatus !== 'in_progress') return null;
 
@@ -29,6 +33,31 @@ export const WeaponHUD: React.FC = () => {
 
   return (
     <div className="pointer-events-none fixed bottom-6 right-8 z-30 flex flex-col items-end gap-1.5 select-none font-mono">
+      {/* Grenade Inventory Slots */}
+      {gameMode !== GameModeId.GUN_GAME && (
+        <div className="flex items-center gap-1.5 mb-0.5">
+          {[
+            { id: 'frag', key: '3', label: 'FRAG', count: fragGrenades, color: 'text-rose-400 border-rose-400 bg-rose-500/20' },
+            { id: 'flash', key: '4', label: 'FLASH', count: flashGrenades, color: 'text-cyan-300 border-cyan-400 bg-cyan-500/20' },
+            { id: 'smoke', key: '5', label: 'SMOKE', count: smokeGrenades, color: 'text-purple-300 border-purple-400 bg-purple-500/20' },
+          ].map((g) => (
+            <div
+              key={g.id}
+              data-testid={`hud-grenade-${g.id}`}
+              className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-all ${
+                activeGrenade === g.id
+                  ? g.color
+                  : g.count > 0
+                  ? 'bg-slate-900/85 border-slate-700 text-slate-200'
+                  : 'bg-slate-950/60 border-slate-800/60 text-slate-600'
+              }`}
+            >
+              [{g.key}] {g.label} ×{g.count}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Weapon Slots Indicator */}
       {gameMode !== GameModeId.GUN_GAME && (
         <div className="flex items-center gap-2 mb-1">

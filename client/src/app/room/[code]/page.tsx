@@ -15,6 +15,7 @@ import { MatchTimer } from '../../../components/hud/MatchTimer';
 import { Scoreboard } from '../../../components/hud/Scoreboard';
 import { RespawnScreen } from '../../../components/hud/RespawnScreen';
 import { BuyMenu } from '../../../components/hud/BuyMenu';
+import { FlashOverlay } from '../../../components/hud/FlashOverlay';
 import { PostMatchScreen } from '../../../components/postmatch/PostMatchScreen';
 import { DebugOverlay } from '../../../components/debug/DebugOverlay';
 import { Button } from '../../../components/ui/Button';
@@ -106,6 +107,7 @@ export default function RoomPage() {
         <Scoreboard />
         <RespawnScreen />
         <BuyMenu />
+        <FlashOverlay />
         <PostMatchScreen />
         <DebugOverlay />
       </div>

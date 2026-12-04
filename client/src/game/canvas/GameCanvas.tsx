@@ -8,27 +8,42 @@ import { colyseusManager } from '../network/ColyseusManager';
 import { ArenaMap } from '../maps/ArenaMap';
 import { FPSControls } from '../controls/FPSControls';
 import { RemotePlayer } from './RemotePlayer';
-import { TracersAndEffects, TracerItem } from './TracersAndEffects';
+import { TracersAndEffects, TracerItem, ImpactMarkItem } from './TracersAndEffects';
 import { MAP_REGISTRY, MapId } from '../../../../shared/src/maps';
 
 export const GameCanvas: React.FC = () => {
   const mapId = useGameStore((s) => s.mapId);
   const fov = useGameStore((s) => s.fov);
   const [tracers, setTracers] = useState<TracerItem[]>([]);
+  const [impactMarks, setImpactMarks] = useState<ImpactMarkItem[]>([]);
   const [remotePlayers, setRemotePlayers] = useState<any[]>([]);
 
-  const mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.NEON_DISTRICT];
+  const mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
 
-  // Tracers management
-  const handleAddTracer = useCallback((start: THREE.Vector3, end: THREE.Vector3, color: string) => {
+  // Tracers & Impact Marks management
+  const handleAddTracer = useCallback((start: THREE.Vector3, end: THREE.Vector3, color: string, isHit = false) => {
+    const now = Date.now();
     const newTracer: TracerItem = {
-      id: `tr_${Date.now()}_${Math.random()}`,
+      id: `tr_${now}_${Math.random()}`,
       start,
       end,
       color,
-      createdAt: Date.now(),
+      isHit,
+      createdAt: now,
     };
     setTracers((prev) => [...prev.slice(-24), newTracer]);
+
+    // Add wall/surface or hit impact mark
+    if (start.distanceTo(end) < 180) {
+      const mark: ImpactMarkItem = {
+        id: `mk_${now}_${Math.random()}`,
+        position: end.clone(),
+        color,
+        isHit,
+        createdAt: now,
+      };
+      setImpactMarks((prev) => [...prev.slice(-36), mark]);
+    }
   }, []);
 
   // Listen to remote tracer events from network
@@ -37,21 +52,26 @@ export const GameCanvas: React.FC = () => {
       handleAddTracer(
         new THREE.Vector3(event.start.x, event.start.y, event.start.z),
         new THREE.Vector3(event.end.x, event.end.y, event.end.z),
-        event.color
+        event.color,
+        Boolean(event.isHit)
       );
     });
     return () => unsubscribe();
   }, [handleAddTracer]);
 
-  // Tracers decay cleanup
+  // Tracers & impact marks decay cleanup
   useEffect(() => {
     const interval = setInterval(() => {
       const now = Date.now();
       setTracers((prev) => {
-        const next = prev.filter((t) => now - t.createdAt < 120);
+        const next = prev.filter((t) => now - t.createdAt < 260);
         return next.length === prev.length ? prev : next;
       });
-    }, 50);
+      setImpactMarks((prev) => {
+        const next = prev.filter((m) => now - m.createdAt < 8000);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 60);
     return () => clearInterval(interval);
   }, []);
 
@@ -82,6 +102,7 @@ export const GameCanvas: React.FC = () => {
             armor: p.armor,
             maxArmor: p.maxArmor,
             weaponId: p.currentWeapon,
+            characterId: p.characterId,
             isDead: p.isDead,
             isCrouching: p.isCrouching,
           });
@@ -94,7 +115,7 @@ export const GameCanvas: React.FC = () => {
         for (let i = 0; i < list.length; i++) {
           const a = prev[i];
           const b = list[i];
-          if (!a || a.id !== b.id || Math.abs(a.x - b.x) > 0.01 || Math.abs(a.z - b.z) > 0.01 || Math.abs(a.yaw - b.yaw) > 0.02 || a.health !== b.health || a.armor !== b.armor || a.isDead !== b.isDead || a.weaponId !== b.weaponId) {
+          if (!a || a.id !== b.id || Math.abs(a.x - b.x) > 0.01 || Math.abs(a.z - b.z) > 0.01 || Math.abs(a.yaw - b.yaw) > 0.02 || a.health !== b.health || a.armor !== b.armor || a.isDead !== b.isDead || a.weaponId !== b.weaponId || a.characterId !== b.characterId) {
             changed = true;
             break;
           }
@@ -118,11 +139,13 @@ export const GameCanvas: React.FC = () => {
         <color attach="background" args={[mapDef.skyColor]} />
         <fog attach="fog" args={[mapDef.fogColor, mapDef.fogNear, mapDef.fogFar]} />
 
-        {/* Global Lighting */}
-        <ambientLight intensity={0.45} color={mapDef.skyColor} />
+        {/* Global 3-Point & Hemisphere Lighting (Visible Architectural & Character Readability) */}
+        <hemisphereLight args={[mapDef.ambientLightColor, mapDef.groundColor, 1.4]} />
+        <ambientLight intensity={0.85} color="#f8fafc" />
         <directionalLight
-          position={[30, 48, 25]}
-          intensity={1.3}
+          position={[35, 55, 30]}
+          intensity={2.2}
+          color={mapDef.sunColor}
           castShadow
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
@@ -133,8 +156,7 @@ export const GameCanvas: React.FC = () => {
           shadow-camera-top={60}
           shadow-camera-bottom={-60}
         />
-        {/* Accent Tactical Arena Light */}
-        <pointLight position={[0, 14, 0]} intensity={2.2} color="#00f0ff" distance={75} />
+        <directionalLight position={[-35, 30, -30]} intensity={0.9} color="#cbd5e1" />
 
         {/* 3D Tactical Map */}
         <ArenaMap mapId={mapId} />
@@ -159,13 +181,14 @@ export const GameCanvas: React.FC = () => {
             armor={player.armor}
             maxArmor={player.maxArmor}
             weaponId={player.weaponId}
+            characterId={player.characterId}
             isDead={player.isDead}
             isCrouching={player.isCrouching}
           />
         ))}
 
         {/* Tracers, Projectiles & Tactical Entities */}
-        <TracersAndEffects tracers={tracers} />
+        <TracersAndEffects tracers={tracers} impactMarks={impactMarks} />
       </Canvas>
 
       {/* Screen Vignette Overlay */}

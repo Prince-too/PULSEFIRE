@@ -11,6 +11,9 @@ import {
   RoundEndedPayload,
   AbilityActivatedPayload,
   BuyItemPayload,
+  ThrowGrenadePayload,
+  GrenadeDetonatedPayload,
+  PlayerFlashedPayload,
 } from '../../../../shared/src/protocol';
 import { WeaponId, WEAPON_REGISTRY } from '../../../../shared/src/weapons';
 import { useGameStore } from '../../store/useGameStore';
@@ -21,6 +24,7 @@ export interface RemoteTracerEvent {
   start: { x: number; y: number; z: number };
   end: { x: number; y: number; z: number };
   color: string;
+  isHit?: boolean;
   createdAt: number;
 }
 
@@ -151,6 +155,11 @@ export class ColyseusManager {
           liveStore.setGunGameLevel(p.gunGameLevel);
           if (p.primaryWeapon !== undefined) liveStore.setPrimaryWeapon(p.primaryWeapon);
           if (p.secondaryWeapon !== undefined) liveStore.setSecondaryWeapon(p.secondaryWeapon);
+          liveStore.setGrenades(
+            p.fragGrenades ?? 0,
+            p.flashGrenades ?? 0,
+            p.smokeGrenades ?? 0
+          );
         }
       });
       store.setPlayers(playerList);
@@ -171,6 +180,7 @@ export class ColyseusManager {
           start: data.origin,
           end: data.endPoint,
           color: tracerColor,
+          isHit: Boolean(data.isHit),
           createdAt: Date.now(),
         };
         for (const listener of this.tracerListeners) {
@@ -201,7 +211,7 @@ export class ColyseusManager {
 
     // 5. Tactical Ability Activated
     this.room.onMessage(ProtocolMessage.ABILITY_ACTIVATED, (data: AbilityActivatedPayload) => {
-      soundEngine.playBeep(true);
+      soundEngine.playAbility(data.abilityId);
     });
 
     // 6. Hit Notification
@@ -248,9 +258,24 @@ export class ColyseusManager {
       });
     });
 
-    // 11. Projectile Events
+    // 11. Projectile & Grenade Events
     this.room.onMessage(ProtocolMessage.PROJECTILE_EXPLODED, () => {
       soundEngine.playExplosion();
+    });
+
+    this.room.onMessage(ProtocolMessage.GRENADE_DETONATED, (data: GrenadeDetonatedPayload) => {
+      if (data.grenadeId === 'frag') {
+        soundEngine.playExplosion();
+      } else if (data.grenadeId === 'flash') {
+        soundEngine.playFlashbang(0.4);
+      } else {
+        soundEngine.playAbility('smoke_device');
+      }
+    });
+
+    this.room.onMessage(ProtocolMessage.PLAYER_FLASHED, (data: PlayerFlashedPayload) => {
+      useGameStore.getState().triggerFlash(data.intensity, data.duration);
+      soundEngine.playFlashbang(data.intensity);
     });
 
     // Handle room leave / disconnect
@@ -338,6 +363,13 @@ export class ColyseusManager {
         characterId: store.characterId,
         abilityCooldown: store.abilityCooldownSeconds,
         isAbilityActive: store.isAbilityActive,
+        fragGrenades: store.fragGrenades,
+        flashGrenades: store.flashGrenades,
+        smokeGrenades: store.smokeGrenades,
+        activeGrenade: store.activeGrenade,
+        isFlashed: Boolean(
+          store.flashEffect && Date.now() < store.flashEffect.timestamp + store.flashEffect.duration * 1000
+        ),
       },
       match: {
         status: store.matchStatus,
@@ -384,6 +416,17 @@ export class ColyseusManager {
   public sendSwitchWeapon(weaponId: WeaponId) {
     if (!this.room) return;
     this.room.send(ProtocolMessage.PLAYER_SWITCH_WEAPON, { weaponId });
+  }
+
+  // Throw Grenade
+  public sendThrowGrenade(
+    grenadeId: 'frag' | 'flash' | 'smoke',
+    origin: { x: number; y: number; z: number },
+    direction: { x: number; y: number; z: number }
+  ) {
+    if (!this.room) return;
+    const payload: ThrowGrenadePayload = { grenadeId, origin, direction };
+    this.room.send(ProtocolMessage.THROW_GRENADE, payload);
   }
 
   // Buy Item in Buy Phase

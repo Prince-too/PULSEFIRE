@@ -18,8 +18,9 @@ exports.CHARACTER_REGISTRY = {
         callsign: 'Vanguard Vector',
         tagline: 'High-speed field scout with acoustic radar sweep',
         accentColor: '#38bdf8',
-        armorColor: '#0f172a',
-        visorColor: '#00f0ff',
+        armorColor: '#1d3b6e', // Navy blue tactical jacket
+        secondaryColor: '#111827', // Dark charcoal tactical vest & pants
+        visorColor: '#00f0ff', // Cyan AR visor
         ability: {
             id: 'radar_pulse',
             name: 'Radar Pulse',
@@ -37,8 +38,9 @@ exports.CHARACTER_REGISTRY = {
         callsign: 'Aegis Mason',
         tagline: 'Heavy defense architect with deployable kinetic barrier',
         accentColor: '#f59e0b',
-        armorColor: '#1c1917',
-        visorColor: '#fbbf24',
+        armorColor: '#4b5d36', // Olive drab armor plates
+        secondaryColor: '#1c1917', // Dark utility pants & rig
+        visorColor: '#fbbf24', // Amber utility gauntlet & trim
         ability: {
             id: 'deployable_barrier',
             name: 'Kinetic Barrier',
@@ -56,8 +58,9 @@ exports.CHARACTER_REGISTRY = {
         callsign: 'Cipher Null',
         tagline: 'Cyber infiltrator with wideband electromagnetic signal jammer',
         accentColor: '#a855f7',
-        armorColor: '#1e1b4b',
-        visorColor: '#c084fc',
+        armorColor: '#111116', // Matte black cyberpunk jacket
+        secondaryColor: '#1f1b2e', // Dark tech cargo
+        visorColor: '#c084fc', // Neon purple collar & mask vents
         ability: {
             id: 'signal_jam',
             name: 'Signal Jam',
@@ -74,9 +77,10 @@ exports.CHARACTER_REGISTRY = {
         role: 'Combat Medic',
         callsign: 'Vitalis Cure',
         tagline: 'Field surgeon with deployable restorative nanite beacon',
-        accentColor: '#10b981',
-        armorColor: '#064e3b',
-        visorColor: '#34d399',
+        accentColor: '#14b8a6',
+        armorColor: '#e2e8f0', // Crisp off-white medic uniform
+        secondaryColor: '#1e293b', // Dark harness & kneepads
+        visorColor: '#2dd4bf', // Glowing teal medical cross & vials
         ability: {
             id: 'recovery_field',
             name: 'Recovery Field',
@@ -94,9 +98,10 @@ exports.CHARACTER_REGISTRY = {
         role: 'Mobility Specialist',
         callsign: 'Strider Apex',
         tagline: 'Agile kinetic rusher with directional booster dash',
-        accentColor: '#00f0ff',
-        armorColor: '#0c4a6e',
-        visorColor: '#38bdf8',
+        accentColor: '#ef4444', // Crimson red exosuit & trim
+        armorColor: '#18181b', // Black hooded tactical jacket
+        secondaryColor: '#27272a', // Charcoal cargo & headband
+        visorColor: '#f87171', // Red wrist module & shin exosuit
         ability: {
             id: 'kinetic_dash',
             name: 'Kinetic Dash',
@@ -109,13 +114,14 @@ exports.CHARACTER_REGISTRY = {
     },
     [CharacterId.CONTROLLER]: {
         id: CharacterId.CONTROLLER,
-        name: 'Shade',
+        name: 'Onyx Shade',
         role: 'Area Controller',
         callsign: 'Onyx Shade',
         tagline: 'Tactical coordinator with pressurized nanite smoke canister',
-        accentColor: '#64748b',
-        armorColor: '#1e293b',
-        visorColor: '#94a3b8',
+        accentColor: '#8b5cf6', // Deep violet nanite tech
+        armorColor: '#0f0f14', // Stealth black cropped jacket & hood
+        secondaryColor: '#1e1b2e', // Dark stealth pants & cape
+        visorColor: '#a78bfa', // Violet bracer & smoke canisters
         ability: {
             id: 'smoke_device',
             name: 'Nanite Smoke Device',

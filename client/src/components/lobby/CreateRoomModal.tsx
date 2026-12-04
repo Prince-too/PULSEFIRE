@@ -24,7 +24,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const serverUrl = useGameStore((s) => s.serverUrl);
 
   const [gameMode, setGameMode] = useState<GameModeId>(GameModeId.TACTICAL);
-  const [mapId, setMapId] = useState<MapId>(MapId.NEON_DISTRICT);
+  const [mapId, setMapId] = useState<MapId>(MapId.DEADLOCK);
   const [maxPlayers, setMaxPlayers] = useState<number>(16);
   const [matchDuration, setMatchDuration] = useState<number>(300);
   const [scoreLimit, setScoreLimit] = useState<number>(20);

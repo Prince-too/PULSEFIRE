@@ -72,3 +72,18 @@ export declare const ARMOR_REGISTRY: {
         tagline: string;
     };
 };
+export type GrenadeId = 'frag' | 'flash' | 'smoke';
+export interface GrenadeDef {
+    id: GrenadeId;
+    name: string;
+    price: number;
+    maxCount: number;
+    fuseSeconds: number;
+    blastRadius: number;
+    maxDamage: number;
+    duration: number;
+    throwSpeed: number;
+    keybind: string;
+    tagline: string;
+}
+export declare const GRENADE_REGISTRY: Record<GrenadeId, GrenadeDef>;
