@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'PULSEFIRE ARENA | Fast-Paced Multiplayer Arcade FPS',
-  description: 'Original browser-based multiplayer FPS powered by Next.js, Three.js, Rapier Physics, and Colyseus WebSockets.',
+  title: 'PULSEFIRE | Tactical Operations',
+  description: 'Tactical multiplayer FPS. Plant the charge, hold the sites, and run operators across Deadlock, Monsoon, and Dustline.',
   keywords: ['FPS', 'multiplayer', 'browser game', 'Three.js', 'Colyseus', 'WebGL', 'arcade shooter'],
 };
 

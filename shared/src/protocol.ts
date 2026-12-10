@@ -12,6 +12,7 @@ export enum ProtocolMessage {
   SELECT_CHARACTER = 'select_character',
   USE_ABILITY = 'use_ability',
   THROW_GRENADE = 'throw_grenade',
+  BOMB_INTERACT = 'bomb_interact',
 
   // Server -> Client RPC / Broadcasts
   WEAPON_FIRED = 'weapon_fired',

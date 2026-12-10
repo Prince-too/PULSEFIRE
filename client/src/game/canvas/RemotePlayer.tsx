@@ -24,6 +24,8 @@ interface RemotePlayerProps {
   characterId?: string;
   isDead: boolean;
   isCrouching?: boolean;
+  isReloading?: boolean;
+  hasBomb?: boolean;
 }
 
 export const RemotePlayer: React.FC<RemotePlayerProps> = ({
@@ -42,6 +44,8 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
   characterId = CharacterId.SCOUT,
   isDead,
   isCrouching = false,
+  isReloading = false,
+  hasBomb = false,
 }) => {
   const rootRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
@@ -157,7 +161,12 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       leftArmRef.current.rotation.x = THREE.MathUtils.lerp(leftArmRef.current.rotation.x, 0.42 + armAngle * 0.28, Math.min(1, delta * 20));
     }
     if (rightArmRef.current) {
-      rightArmRef.current.rotation.x = THREE.MathUtils.lerp(rightArmRef.current.rotation.x, 0.42 - pitch * 0.7 - armAngle * 0.18, Math.min(1, delta * 20));
+      const reloadDip = isReloading ? 0.85 : 0;
+      rightArmRef.current.rotation.x = THREE.MathUtils.lerp(
+        rightArmRef.current.rotation.x,
+        0.55 - pitch * 0.55 - armAngle * 0.12 + reloadDip,
+        Math.min(1, delta * 20)
+      );
     }
   });
 
@@ -322,10 +331,23 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
         )}
 
         {/* Head, Hair / Hood & Signature Gear */}
-        <group ref={headRef} position={[0, 0.54, 0]}>
+        {hasBomb && (
+          <group position={[0, 0.02, -0.28]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.28, 0.18, 0.16]} />
+              <meshStandardMaterial color="#292524" metalness={0.4} roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.02, -0.082]}>
+              <boxGeometry args={[0.12, 0.04, 0.012]} />
+              <meshBasicMaterial color="#f97316" />
+            </mesh>
+          </group>
+        )}
+
+        <group ref={headRef} position={[0, 0.56, 0]}>
           <mesh castShadow position={[0, 0, 0]}>
-            <boxGeometry args={[0.26, 0.28, 0.26]} />
-            <meshStandardMaterial color="#d4a373" roughness={0.7} />
+            <sphereGeometry args={[0.145, 14, 12]} />
+            <meshStandardMaterial color={isCipher || isShade ? '#1c1917' : '#c4a484'} roughness={0.62} />
           </mesh>
 
           {isShade ? (
@@ -423,17 +445,17 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
             <meshStandardMaterial color={charDef.secondaryColor} />
           </mesh>
 
-          <group position={[-0.12, -0.27, isLongGun ? 0.48 : 0.38]} rotation={[-0.08, 0, 0]}>
-            <mesh castShadow position={[0, -0.02, 0]}>
-              <boxGeometry args={[0.065, 0.07, isLongGun ? 0.72 : isShotgun ? 0.56 : 0.32]} />
+          <group position={[-0.02, -0.34, isLongGun ? 0.62 : 0.5]} rotation={[-0.95, 0.15, 0]}>
+            <mesh castShadow position={[0, 0, 0]}>
+              <boxGeometry args={[0.07, 0.08, isLongGun ? 0.78 : isShotgun ? 0.6 : 0.34]} />
               <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.25} />
             </mesh>
-            <mesh castShadow position={[0, 0.03, 0]}>
-              <boxGeometry args={[0.06, 0.045, isLongGun ? 0.68 : isShotgun ? 0.52 : 0.3]} />
+            <mesh castShadow position={[0, 0.045, -0.02]}>
+              <boxGeometry args={[0.062, 0.04, isLongGun ? 0.7 : isShotgun ? 0.54 : 0.3]} />
               <meshStandardMaterial color="#e2e8f0" metalness={0.5} roughness={0.3} />
             </mesh>
-            <mesh position={[0, 0.056, 0.04]}>
-              <boxGeometry args={[0.03, 0.015, isLongGun ? 0.48 : 0.22]} />
+            <mesh position={[0, 0.07, 0.02]}>
+              <boxGeometry args={[0.03, 0.016, isLongGun ? 0.42 : 0.18]} />
               <meshBasicMaterial color={wep.visual.neonColor} />
             </mesh>
           </group>
