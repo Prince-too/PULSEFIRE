@@ -65,11 +65,11 @@ const BillboardSiteLabel: React.FC<{ pos: [number, number, number]; label: strin
   return (
     <group position={pos}>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[3.2, 3.8, 28]} />
+        <ringGeometry args={[2.8, 3.35, 28]} />
         <meshBasicMaterial color={color} side={THREE.DoubleSide} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-        <circleGeometry args={[3.2, 28]} />
+        <circleGeometry args={[2.8, 28]} />
         <meshBasicMaterial color={color} transparent opacity={0.22} side={THREE.DoubleSide} />
       </mesh>
       <group ref={ref} position={[0, 3.8, 0]}>
@@ -142,22 +142,12 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
     ? '#b58453'
     : '#475569';
 
-  // Site A & Site B coordinates per map
-  const siteA: [number, number, number] = isDeadlock
-    ? [20, 0.04, 0]
-    : isDustline
-    ? [24, 0.04, 6]
-    : isUndercurrent
-    ? [0, 0.04, -18]
-    : [0, 0.04, -16];
-
-  const siteB: [number, number, number] = isDeadlock
-    ? [-20, 0.04, 0]
-    : isDustline
-    ? [-24, 0.04, -6]
-    : isUndercurrent
-    ? [0, 0.04, 18]
-    : [0, 0.04, 16];
+  const siteMarkers = (mapDef.bombSites || []).map((site) => ({
+    label: site.id,
+    pos: [site.x, 0.04, site.z] as [number, number, number],
+    color: site.id === 'A' ? '#f97316' : isUndercurrent ? '#ec4899' : '#38bdf8',
+    radius: site.radius,
+  }));
 
   return (
     <group>
@@ -173,10 +163,7 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
       </mesh>
 
       {/* 2. Clearly Identifiable A and B Tactical Bomb/Objective Sites */}
-      {[
-        { label: 'A', pos: siteA, color: '#f97316' },
-        { label: 'B', pos: siteB, color: isUndercurrent ? '#ec4899' : '#38bdf8' },
-      ].map((site) => (
+      {siteMarkers.map((site) => (
         <BillboardSiteLabel key={`site_${site.label}`} pos={site.pos} label={site.label} color={site.color} />
       ))}
 
@@ -227,8 +214,8 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
             </mesh>
           ))}
           {/* Distant Alpine Mountain Peaks */}
-          {[-65, -25, 25, 65].map((x, i) => (
-            <mesh key={`peak_${i}`} position={[x, 18, -82]}>
+          {[-90, -35, 30, 95].map((x, i) => (
+            <mesh key={`peak_${i}`} position={[x, 22, -groundD / 2 - 18]}>
               <coneGeometry args={[24, 42, 4]} />
               <meshStandardMaterial color="#334155" roughness={0.9} />
             </mesh>

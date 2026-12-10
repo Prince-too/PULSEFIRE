@@ -9,6 +9,7 @@ import { ArenaMap } from '../maps/ArenaMap';
 import { FPSControls } from '../controls/FPSControls';
 import { RemotePlayer } from './RemotePlayer';
 import { TracersAndEffects, TracerItem, ImpactMarkItem } from './TracersAndEffects';
+import { BombCharge } from './BombCharge';
 import { MAP_REGISTRY, MapId } from '../../../../shared/src/maps';
 
 export const GameCanvas: React.FC = () => {
@@ -105,6 +106,8 @@ export const GameCanvas: React.FC = () => {
             characterId: p.characterId,
             isDead: p.isDead,
             isCrouching: p.isCrouching,
+            isReloading: p.isReloading,
+            hasBomb: p.hasBomb,
           });
         }
       });
@@ -115,7 +118,7 @@ export const GameCanvas: React.FC = () => {
         for (let i = 0; i < list.length; i++) {
           const a = prev[i];
           const b = list[i];
-          if (!a || a.id !== b.id || Math.abs(a.x - b.x) > 0.01 || Math.abs(a.z - b.z) > 0.01 || Math.abs(a.yaw - b.yaw) > 0.02 || a.health !== b.health || a.armor !== b.armor || a.isDead !== b.isDead || a.weaponId !== b.weaponId || a.characterId !== b.characterId) {
+          if (!a || a.id !== b.id || Math.abs(a.x - b.x) > 0.01 || Math.abs(a.z - b.z) > 0.01 || Math.abs(a.yaw - b.yaw) > 0.02 || a.health !== b.health || a.armor !== b.armor || a.isDead !== b.isDead || a.weaponId !== b.weaponId || a.characterId !== b.characterId || a.isReloading !== b.isReloading || a.hasBomb !== b.hasBomb) {
             changed = true;
             break;
           }
@@ -132,7 +135,7 @@ export const GameCanvas: React.FC = () => {
       <Canvas
         data-testid="game-canvas"
         shadows
-        camera={{ position: [0, 1.45, 0], fov, near: 0.1, far: 300 }}
+        camera={{ position: [0, 1.45, 0], fov, near: 0.1, far: 420 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         {/* Sky & Fog matching map definition */}
@@ -150,11 +153,11 @@ export const GameCanvas: React.FC = () => {
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
           shadow-camera-near={0.5}
-          shadow-camera-far={160}
-          shadow-camera-left={-60}
-          shadow-camera-right={60}
-          shadow-camera-top={60}
-          shadow-camera-bottom={-60}
+          shadow-camera-far={240}
+          shadow-camera-left={-90}
+          shadow-camera-right={90}
+          shadow-camera-top={90}
+          shadow-camera-bottom={-90}
         />
         <directionalLight position={[-35, 30, -30]} intensity={0.9} color="#cbd5e1" />
 
@@ -184,11 +187,14 @@ export const GameCanvas: React.FC = () => {
             characterId={player.characterId}
             isDead={player.isDead}
             isCrouching={player.isCrouching}
+            isReloading={player.isReloading}
+            hasBomb={player.hasBomb}
           />
         ))}
 
         {/* Tracers, Projectiles & Tactical Entities */}
         <TracersAndEffects tracers={tracers} impactMarks={impactMarks} />
+        <BombCharge />
       </Canvas>
 
       {/* Screen Vignette Overlay */}

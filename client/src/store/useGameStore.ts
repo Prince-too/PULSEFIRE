@@ -106,6 +106,26 @@ interface GameStore {
   setGrenades: (frag: number, flash: number, smoke: number) => void;
   activeGrenade: GrenadeId | null;
   setActiveGrenade: (g: GrenadeId | null) => void;
+  hasBomb: boolean;
+  bombStatus: string;
+  bombSite: string;
+  bombFuse: number;
+  bombX: number;
+  bombY: number;
+  bombZ: number;
+  plantProgress: number;
+  defuseProgress: number;
+  setBombState: (state: {
+    hasBomb: boolean;
+    bombStatus: string;
+    bombSite: string;
+    bombFuse: number;
+    bombX: number;
+    bombY: number;
+    bombZ: number;
+    plantProgress: number;
+    defuseProgress: number;
+  }) => void;
   flashEffect: { intensity: number; duration: number; timestamp: number } | null;
   triggerFlash: (intensity: number, duration: number) => void;
 
@@ -234,6 +254,16 @@ export const useGameStore = create<GameStore>((set) => ({
     set({ fragGrenades, flashGrenades, smokeGrenades }),
   activeGrenade: null,
   setActiveGrenade: (activeGrenade) => set({ activeGrenade }),
+  hasBomb: false,
+  bombStatus: 'idle',
+  bombSite: '',
+  bombFuse: 0,
+  bombX: 0,
+  bombY: 0.2,
+  bombZ: 0,
+  plantProgress: 0,
+  defuseProgress: 0,
+  setBombState: (bomb) => set(bomb),
   flashEffect: null,
   triggerFlash: (intensity, duration) =>
     set({ flashEffect: { intensity, duration, timestamp: Date.now() } }),

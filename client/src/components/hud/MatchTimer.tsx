@@ -62,7 +62,7 @@ export const MatchTimer: React.FC = () => {
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-glow-cyan" />
               <div className="flex flex-col items-start">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
-                  ALPHA
+                  ALPHA ATK
                 </span>
                 <span className="text-2xl font-black text-cyan-300">{alphaRoundsWon}</span>
               </div>
@@ -87,7 +87,7 @@ export const MatchTimer: React.FC = () => {
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-end">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-rose-400">
-                  BRAVO
+                  BRAVO DEF
                 </span>
                 <span className="text-2xl font-black text-rose-400">{bravoRoundsWon}</span>
               </div>

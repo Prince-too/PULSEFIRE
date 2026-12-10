@@ -212,17 +212,27 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
             <div className="grid grid-cols-3 gap-2">
               {Object.values(CHARACTER_REGISTRY).map((c) => {
                 const isSelected = selectedCharacterId === c.id;
+                const portrait =
+                  c.id === 'disruptor' ? '/briefing/cipher.jpg'
+                  : c.id === 'engineer' ? '/briefing/mason.jpg'
+                  : c.id === 'controller' ? '/briefing/onyx.jpg'
+                  : null;
 
                 return (
                   <button
                     key={c.id}
                     onClick={() => handleSelectCharacter(c.id)}
-                    className={`p-2.5 rounded-lg border text-left flex flex-col justify-between transition-all ${
+                    className={`overflow-hidden rounded-lg border text-left flex flex-col justify-between transition-all ${
                       isSelected
                         ? 'border-cyan-400 bg-cyan-500/20 shadow-glow-cyan text-cyan-200'
                         : 'border-slate-800 bg-slate-900/90 hover:border-slate-700 text-slate-300'
                     }`}
                   >
+                    {portrait ? (
+                      <img src={portrait} alt="" className="h-16 w-full object-cover object-top" />
+                    ) : (
+                      <div className="h-16 w-full" style={{ background: `linear-gradient(160deg, ${c.armorColor}, ${c.accentColor})` }} />
+                    )}
                     <div>
                       <div className="flex items-center justify-between">
                         <span className="font-extrabold text-xs">{c.name}</span>

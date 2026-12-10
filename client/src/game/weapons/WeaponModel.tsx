@@ -23,13 +23,19 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
   recoilOffset,
 }) => {
   const groupRef = useRef<THREE.Group>(null);
+  const gunRigRef = useRef<THREE.Group>(null);
+  const grenadeRigRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
   const flashRef = useRef<THREE.PointLight>(null);
   const muzzleMeshRef = useRef<THREE.Group>(null);
   const equipOffsetRef = useRef(0.28);
+  const swapRef = useRef(activeGrenade ? 1 : 0);
 
   const characterId = useGameStore((s) => s.characterId);
   const charDef = CHARACTER_REGISTRY[characterId as CharacterId] || CHARACTER_REGISTRY[CharacterId.SCOUT];
   const wep = WEAPON_REGISTRY[weaponId] || WEAPON_REGISTRY[WeaponId.SIDEARM];
+  const isSidearm = weaponId === WeaponId.SIDEARM;
 
   // Trigger subtle equip draw animation on weapon or grenade switch
   useEffect(() => {
@@ -40,7 +46,9 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
     if (!groupRef.current) return;
 
     const recoilVal = typeof recoilOffset === 'number' ? recoilOffset : recoilOffset?.current || 0;
-    equipOffsetRef.current = THREE.MathUtils.lerp(equipOffsetRef.current, 0, Math.min(1, delta * 14));
+    equipOffsetRef.current = THREE.MathUtils.lerp(equipOffsetRef.current, 0, Math.min(1, delta * 12));
+    swapRef.current = THREE.MathUtils.lerp(swapRef.current, activeGrenade ? 1 : 0, Math.min(1, delta * 10));
+    const swap = swapRef.current;
 
     // Base resting position on screen (lower right) + gentle idle sway
     const t = state.clock.getElapsedTime();
@@ -50,6 +58,39 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
     let rotX = recoilVal * 0.28 - equipOffsetRef.current * 1.2;
     let rotY = 0;
     let rotZ = 0;
+
+    // Grenade is drawn forward into the palm. The firearm drops to the hip on a separate rig.
+    if (gunRigRef.current) {
+      gunRigRef.current.visible = swap < 0.92;
+      gunRigRef.current.position.set(0.34 * swap, -0.62 * swap, 0.42 * swap);
+      gunRigRef.current.rotation.set(1.25 * swap, 0.35 * swap, 0.55 * swap);
+    }
+    if (grenadeRigRef.current) {
+      grenadeRigRef.current.visible = swap > 0.08;
+      const rise = 1 - swap;
+      grenadeRigRef.current.position.set(-0.02 * rise, -0.08 - rise * 0.42, -0.28);
+      grenadeRigRef.current.rotation.set(0.85, 0.15, 0.35);
+    }
+    if (rightArmRef.current) {
+      rightArmRef.current.position.set(
+        THREE.MathUtils.lerp(0.075, 0.02, swap),
+        THREE.MathUtils.lerp(-0.13, -0.16, swap),
+        THREE.MathUtils.lerp(0.21, 0.02, swap)
+      );
+      rightArmRef.current.rotation.set(
+        THREE.MathUtils.lerp(-0.38, -0.15, swap),
+        THREE.MathUtils.lerp(-0.18, -0.05, swap),
+        THREE.MathUtils.lerp(0.14, 0.05, swap)
+      );
+    }
+    if (leftArmRef.current) {
+      const longGun = !isSidearm && !activeGrenade;
+      leftArmRef.current.position.set(
+        longGun ? -0.1 : -0.16,
+        longGun ? -0.14 : -0.22,
+        longGun ? -0.22 : 0.14
+      );
+    }
 
     // Reload animation dip, tilt, and snap back
     if (isReloading) {
@@ -72,7 +113,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       flashRef.current.intensity = isFiring ? 5.5 : THREE.MathUtils.lerp(flashRef.current.intensity, 0, Math.min(1, delta * 34));
     }
     if (muzzleMeshRef.current) {
-      muzzleMeshRef.current.visible = isFiring;
+      muzzleMeshRef.current.visible = isFiring && !activeGrenade;
       if (isFiring) {
         muzzleMeshRef.current.rotation.z = Math.random() * Math.PI;
         const s = 0.8 + Math.random() * 0.5;
@@ -80,8 +121,6 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       }
     }
   });
-
-  const isSidearm = weaponId === WeaponId.SIDEARM;
 
   return (
     <group ref={groupRef} position={[0.29, -0.25, -0.5]}>
@@ -105,7 +144,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       </group>
 
       {/* 1st Person Right Arm & Tactical Glove (Matched to Selected Operator) */}
-      <group position={[0.075, -0.13, 0.21]} rotation={[-0.38, -0.18, 0.14]}>
+      <group ref={rightArmRef} position={[0.075, -0.13, 0.21]} rotation={[-0.38, -0.18, 0.14]}>
         <mesh position={[0.06, -0.16, 0.18]} rotation={[0.4, 0, 0]}>
           <cylinderGeometry args={[0.054, 0.064, 0.42, 10]} />
           <meshStandardMaterial color={charDef.armorColor} roughness={0.65} />
@@ -120,10 +159,11 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
         </mesh>
       </group>
 
-      {/* 1st Person Left Arm & Wrist Device (Matched to Selected Operator) */}
+      {/* Support hand stays on the fore-end of long guns and tucks clear when a grenade is palmed */}
       <group
-        position={isSidearm || activeGrenade ? [-0.05, -0.15, 0.16] : [-0.13, -0.12, -0.08]}
-        rotation={isSidearm || activeGrenade ? [0.15, 0.35, -0.15] : [0.2, 0.45, -0.2]}
+        ref={leftArmRef}
+        position={isSidearm || activeGrenade ? [-0.16, -0.22, 0.14] : [-0.1, -0.14, -0.22]}
+        rotation={isSidearm || activeGrenade ? [0.35, 0.15, -0.4] : [0.55, 0.35, -0.15]}
       >
         <mesh position={[-0.12, -0.22, 0.18]} rotation={[0.5, 0, 0]}>
           <cylinderGeometry args={[0.054, 0.064, 0.42, 10]} />
@@ -140,32 +180,39 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
         </mesh>
       </group>
 
-      {/* ========================================================= */}
-      {/* 0. HELD GRENADE (When Frag / Flash / Smoke equipped)      */}
-      {/* ========================================================= */}
-      {activeGrenade && (
-        <group position={[0, 0.02, -0.06]} rotation={[0.2, 0, 0.15]}>
-          <mesh>
-            <cylinderGeometry args={[0.045, 0.045, 0.12, 12]} />
-            <meshStandardMaterial color="#475569" metalness={0.3} roughness={0.45} />
+      {/* Grenade lives on its own rig, forward of the palm, never inside the firearm volume */}
+      <group ref={grenadeRigRef} visible={false}>
+        <mesh rotation={[0, 0, 0]}>
+          <cylinderGeometry args={[activeGrenade === 'frag' ? 0.048 : 0.04, activeGrenade === 'frag' ? 0.048 : 0.04, activeGrenade === 'frag' ? 0.09 : 0.12, 12]} />
+          <meshStandardMaterial color={activeGrenade === 'frag' ? '#1c1917' : '#64748b'} metalness={0.45} roughness={0.4} />
+        </mesh>
+        {activeGrenade === 'frag' && (
+          <mesh position={[0, 0.01, 0]}>
+            <cylinderGeometry args={[0.05, 0.05, 0.018, 12]} />
+            <meshStandardMaterial color="#b91c1c" roughness={0.55} />
           </mesh>
-          <mesh position={[0, 0.015, 0]}>
-            <cylinderGeometry args={[0.048, 0.048, 0.032, 12]} />
-            <meshBasicMaterial
-              color={activeGrenade === 'flash' ? '#00f0ff' : activeGrenade === 'smoke' ? '#a855f7' : '#ef4444'}
-            />
+        )}
+        {activeGrenade !== 'frag' && (
+          <mesh position={[0, 0.0, 0]}>
+            <cylinderGeometry args={[0.042, 0.042, 0.045, 12]} />
+            <meshStandardMaterial color={activeGrenade === 'flash' ? '#f59e0b' : '#6d28d9'} roughness={0.45} />
           </mesh>
-          <mesh position={[0, 0.075, 0]}>
-            <boxGeometry args={[0.035, 0.035, 0.035]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.4} />
-          </mesh>
-        </group>
-      )}
+        )}
+        <mesh position={[0, 0.07, 0]} rotation={[0.4, 0, 0]}>
+          <boxGeometry args={[0.028, 0.05, 0.012]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.7} roughness={0.25} />
+        </mesh>
+        <mesh position={[0.03, 0.055, 0.01]} rotation={[0, 0, 0.6]}>
+          <torusGeometry args={[0.018, 0.004, 6, 10]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.8} />
+        </mesh>
+      </group>
 
+      <group ref={gunRigRef}>
       {/* ========================================================= */}
-      {/* 1. APEX-9 SIDEARM (Vex / Kite Concept Silhouette)         */}
+      {/* 1. APEX-9 SIDEARM                                         */}
       {/* ========================================================= */}
-      {!activeGrenade && weaponId === WeaponId.SIDEARM && (
+      {weaponId === WeaponId.SIDEARM && (
         <group>
           {/* Crisp White/Silver Upper Slide */}
           <mesh position={[0, 0.045, -0.06]}>
@@ -215,7 +262,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       {/* ========================================================= */}
       {/* 2. PULSE CARBINE (Volt Concept Rifle - White/Amber/Dark)  */}
       {/* ========================================================= */}
-      {!activeGrenade && weaponId === WeaponId.PULSE_RIFLE && (
+      {weaponId === WeaponId.PULSE_RIFLE && (
         <group>
           {/* Dark Gunmetal Lower Receiver */}
           <mesh position={[0, 0, 0]}>
@@ -275,7 +322,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       {/* ========================================================= */}
       {/* 3. VALKYRIE-3 (Specter Concept 3-Round Burst Rifle)       */}
       {/* ========================================================= */}
-      {!activeGrenade && weaponId === WeaponId.BURST_RIFLE && (
+      {weaponId === WeaponId.BURST_RIFLE && (
         <group>
           <mesh position={[0, 0.01, 0.04]}>
             <boxGeometry args={[0.07, 0.11, 0.46]} />
@@ -309,7 +356,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       {/* ========================================================= */}
       {/* 4. BREACH-12 SCATTERGUN (Hammer Concept Heavy Shotgun)    */}
       {/* ========================================================= */}
-      {!activeGrenade && weaponId === WeaponId.HEAVY_SHOTGUN && (
+      {weaponId === WeaponId.HEAVY_SHOTGUN && (
         <group>
           <mesh position={[0, 0, 0.02]}>
             <boxGeometry args={[0.095, 0.12, 0.38]} />
@@ -341,7 +388,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       {/* ========================================================= */}
       {/* 5. SPECTRE RAILGUN (Longshot/Raven Precision Sniper)      */}
       {/* ========================================================= */}
-      {!activeGrenade && weaponId === WeaponId.PRECISION_RIFLE && (
+      {weaponId === WeaponId.PRECISION_RIFLE && (
         <group>
           <mesh position={[0, 0.015, -0.06]}>
             <boxGeometry args={[0.075, 0.095, 0.6]} />
@@ -375,7 +422,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       {/* ========================================================= */}
       {/* 6. TITAN PLASMA LAUNCHER (Nova Concept Heavy Ordnance)    */}
       {/* ========================================================= */}
-      {!activeGrenade && weaponId === WeaponId.HEAVY_LAUNCHER && (
+      {weaponId === WeaponId.HEAVY_LAUNCHER && (
         <group>
           <mesh position={[0, 0.01, -0.02]}>
             <boxGeometry args={[0.13, 0.14, 0.46]} />
@@ -395,6 +442,7 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
           </mesh>
         </group>
       )}
+      </group>
     </group>
   );
 };

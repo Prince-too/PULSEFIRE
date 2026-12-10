@@ -26,8 +26,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ['var(--font-rajdhani)', 'system-ui', 'sans-serif'],
-        mono: ['var(--font-orbitron)', 'monospace'],
+        display: ['Rajdhani', 'system-ui', 'sans-serif'],
+        mono: ['Orbitron', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
         'glow-cyan': '0 0 25px -3px rgba(0, 240, 255, 0.45)',

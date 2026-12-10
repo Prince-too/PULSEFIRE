@@ -112,6 +112,18 @@ export class ColyseusManager {
       // Check if local player is host
       const localId = this.room?.sessionId;
       store.setIsHost(state.hostId === localId);
+      const me = localId ? state.players.get(localId) : null;
+      store.setBombState({
+        hasBomb: Boolean(me?.hasBomb),
+        bombStatus: state.bombStatus || 'idle',
+        bombSite: state.bombSite || '',
+        bombFuse: state.bombFuse || 0,
+        bombX: state.bombX || 0,
+        bombY: state.bombY || 0,
+        bombZ: state.bombZ || 0,
+        plantProgress: state.plantProgress || 0,
+        defuseProgress: state.defuseProgress || 0,
+      });
 
       // Sync player list for lobby and scoreboard
       const playerList: any[] = [];
@@ -427,6 +439,11 @@ export class ColyseusManager {
     if (!this.room) return;
     const payload: ThrowGrenadePayload = { grenadeId, origin, direction };
     this.room.send(ProtocolMessage.THROW_GRENADE, payload);
+  }
+
+  public sendBombInteract(held: boolean) {
+    if (!this.room) return;
+    this.room.send(ProtocolMessage.BOMB_INTERACT, { held });
   }
 
   // Buy Item in Buy Phase

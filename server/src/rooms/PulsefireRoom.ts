@@ -15,7 +15,7 @@ import {
 } from '../../../shared/src/protocol';
 import { WEAPON_REGISTRY, WeaponId, WeaponDef } from '../../../shared/src/weapons';
 import { CHARACTER_REGISTRY, CharacterId } from '../../../shared/src/characters';
-import { MAP_REGISTRY, MapId, SpawnPoint } from '../../../shared/src/maps';
+import { MAP_REGISTRY, MapId, SpawnPoint, BOMB_PLANT_SECONDS, BOMB_DEFUSE_SECONDS, BOMB_FUSE_SECONDS, BOMB_PICKUP_RADIUS } from '../../../shared/src/maps';
 import { GAME_MODE_REGISTRY, GameModeId, GUN_GAME_PROGRESSION } from '../../../shared/src/gameModes';
 import { ARMOR_REGISTRY, GRENADE_REGISTRY, GrenadeId } from '../../../shared/src/types';
 
@@ -28,6 +28,8 @@ export class PulsefireRoom extends Room<PulsefireState> {
   private tickRate = 30; // 30Hz authoritative simulation
   private nextProjectileId = 1;
   private nextEntityId = 1;
+  private bombInteract = new Map<string, boolean>();
+  private plantAnchor: { x: number; z: number } | null = null;
 
   onCreate(options: any) {
     this.setState(new PulsefireState());
@@ -388,6 +390,11 @@ export class PulsefireRoom extends Room<PulsefireState> {
       this.state.grenades.push(g);
     });
 
+    this.onMessage(ProtocolMessage.BOMB_INTERACT, (client, data: { held?: boolean }) => {
+      if (data?.held) this.bombInteract.set(client.sessionId, true);
+      else this.bombInteract.delete(client.sessionId);
+    });
+
     // 6. Tactical Abilities (`use_ability`)
     this.onMessage(ProtocolMessage.USE_ABILITY, (client, data: any) => {
       const player = this.state.players.get(client.sessionId);
@@ -589,6 +596,11 @@ export class PulsefireRoom extends Room<PulsefireState> {
   async onLeave(client: Client, consented: boolean) {
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
+
+    this.bombInteract.delete(client.sessionId);
+    if (player.hasBomb || this.state.bombCarrierId === player.id) {
+      this.dropBomb(player.x, player.z);
+    }
 
     this.state.players.delete(client.sessionId);
 
@@ -821,6 +833,8 @@ export class PulsefireRoom extends Room<PulsefireState> {
         this.state.grenades.splice(i, 1);
       }
     }
+
+    this.updateBomb(dt);
   }
 
   private hasLineOfSight(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): boolean {
@@ -1003,6 +1017,9 @@ export class PulsefireRoom extends Room<PulsefireState> {
     victim.isDead = true;
     victim.deaths += 1;
     victim.isReloading = false; // Stop reload on death
+    if (victim.hasBomb || this.state.bombCarrierId === victim.id) {
+      this.dropBomb(victim.x, victim.z);
+    }
 
     if (attacker.id !== victim.id) {
       attacker.kills += 1;
@@ -1142,6 +1159,7 @@ export class PulsefireRoom extends Room<PulsefireState> {
     this.state.smokes.clear();
     this.state.recoveryFields.clear();
     this.state.grenades.clear();
+    this.bombInteract.clear();
 
     // Respawn all players at team spawns
     this.state.players.forEach((p) => {
@@ -1164,6 +1182,8 @@ export class PulsefireRoom extends Room<PulsefireState> {
       }
       this.spawnPlayer(p);
     });
+
+    this.assignBombCarrier();
 
     this.broadcast(ProtocolMessage.ROUND_PHASE_CHANGE, {
       phase: 'buy_phase',
@@ -1200,8 +1220,8 @@ export class PulsefireRoom extends Room<PulsefireState> {
       this.state.phaseTimeRemaining--;
       if (this.state.phaseTimeRemaining <= 0) {
         clearInterval(this.roundTimerInterval);
-        // Time expired: Defending team (Alpha) wins by default
-        this.endTacticalRound('alpha', 'Time Expired - Alpha Defended Sector');
+        if (this.state.bombStatus === 'planted') return;
+        this.endTacticalRound('bravo', 'Time Expired — Sites Held');
       }
     }, 1000);
   }
@@ -1218,13 +1238,160 @@ export class PulsefireRoom extends Room<PulsefireState> {
     });
 
     if (alphaAlive === 0 && bravoAlive > 0) {
-      this.endTacticalRound('bravo', 'Bravo Eliminated Enemy Squad');
+      // A planted charge still resolves if the attacking squad is down
+      if (this.state.bombStatus === 'planted') return;
+      this.endTacticalRound('bravo', 'Attackers Eliminated');
     } else if (bravoAlive === 0 && alphaAlive > 0) {
-      this.endTacticalRound('alpha', 'Alpha Eliminated Enemy Squad');
+      this.endTacticalRound('alpha', 'Defenders Eliminated');
+    }
+  }
+
+  private resetBomb() {
+    this.plantAnchor = null;
+    this.state.bombStatus = 'idle';
+    this.state.bombCarrierId = '';
+    this.state.bombSite = '';
+    this.state.bombFuse = 0;
+    this.state.plantProgress = 0;
+    this.state.defuseProgress = 0;
+    this.state.bombX = 0;
+    this.state.bombY = 0.18;
+    this.state.bombZ = 0;
+    this.state.players.forEach((p) => {
+      p.hasBomb = false;
+    });
+  }
+
+  private assignBombCarrier() {
+    this.resetBomb();
+    if (this.state.gameMode !== GameModeId.TACTICAL) return;
+    const attackers: PlayerState[] = [];
+    this.state.players.forEach((p) => {
+      if (p.team === 'alpha' && !p.isDead) attackers.push(p);
+    });
+    if (attackers.length === 0) return;
+    const carrier = attackers[Math.floor(Math.random() * attackers.length)];
+    carrier.hasBomb = true;
+    this.state.bombStatus = 'carried';
+    this.state.bombCarrierId = carrier.id;
+    this.state.bombX = carrier.x;
+    this.state.bombY = 1.05;
+    this.state.bombZ = carrier.z;
+  }
+
+  private dropBomb(x: number, z: number) {
+    this.state.players.forEach((p) => {
+      p.hasBomb = false;
+    });
+    this.state.bombCarrierId = '';
+    this.state.bombStatus = 'dropped';
+    this.state.bombX = x;
+    this.state.bombY = 0.18;
+    this.state.bombZ = z;
+    this.state.plantProgress = 0;
+    this.plantAnchor = null;
+  }
+
+  private siteUnder(x: number, z: number) {
+    const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.DEADLOCK];
+    for (const site of mapDef.bombSites) {
+      if (Math.hypot(x - site.x, z - site.z) <= site.radius) return site;
+    }
+    return null;
+  }
+
+  private updateBomb(dt: number) {
+    if (this.state.gameMode !== GameModeId.TACTICAL) return;
+    if (this.state.roundPhase !== 'combat_phase' && this.state.roundPhase !== 'buy_phase') return;
+
+    if (this.state.bombStatus === 'carried') {
+      const carrier = this.state.players.get(this.state.bombCarrierId);
+      if (!carrier || carrier.isDead || !carrier.hasBomb) {
+        this.dropBomb(carrier?.x ?? this.state.bombX, carrier?.z ?? this.state.bombZ);
+      } else {
+        this.state.bombX = carrier.x;
+        this.state.bombY = carrier.y + 1.05;
+        this.state.bombZ = carrier.z;
+      }
+    }
+
+    if (this.state.bombStatus === 'dropped' && this.state.roundPhase === 'combat_phase') {
+      let picked = false;
+      this.state.players.forEach((p) => {
+        if (picked || p.isDead || p.team !== 'alpha') return;
+        if (Math.hypot(p.x - this.state.bombX, p.z - this.state.bombZ) <= BOMB_PICKUP_RADIUS) {
+          p.hasBomb = true;
+          this.state.bombCarrierId = p.id;
+          this.state.bombStatus = 'carried';
+          picked = true;
+        }
+      });
+    }
+
+    if (this.state.bombStatus === 'planted') {
+      this.state.bombFuse = Math.max(0, this.state.bombFuse - dt);
+      let defusing = false;
+      this.state.players.forEach((p) => {
+        if (defusing || p.isDead || p.team !== 'bravo') return;
+        if (!this.bombInteract.get(p.id)) return;
+        if (Math.hypot(p.x - this.state.bombX, p.z - this.state.bombZ) <= 2.45) defusing = true;
+      });
+      if (defusing) {
+        this.state.defuseProgress = Math.min(1, this.state.defuseProgress + dt / BOMB_DEFUSE_SECONDS);
+        if (this.state.defuseProgress >= 1) {
+          this.state.bombStatus = 'defused';
+          this.endTacticalRound('bravo', 'Bomb Defused');
+          return;
+        }
+      } else {
+        this.state.defuseProgress = Math.max(0, this.state.defuseProgress - dt * 1.5);
+      }
+      if (this.state.bombFuse <= 0) {
+        this.state.bombStatus = 'exploded';
+        this.endTacticalRound('alpha', 'Bomb Detonated');
+      }
+      return;
+    }
+
+    if (this.state.roundPhase !== 'combat_phase' || this.state.bombStatus !== 'carried') {
+      this.state.plantProgress = 0;
+      this.plantAnchor = null;
+      return;
+    }
+
+    const carrier = this.state.players.get(this.state.bombCarrierId);
+    const site = carrier ? this.siteUnder(carrier.x, carrier.z) : null;
+    const holding = Boolean(carrier && this.bombInteract.get(carrier.id));
+    if (carrier && holding && site && carrier.isGrounded && !carrier.isDead) {
+      if (!this.plantAnchor) this.plantAnchor = { x: carrier.x, z: carrier.z };
+      const moved = Math.hypot(carrier.x - this.plantAnchor.x, carrier.z - this.plantAnchor.z);
+      if (moved > 0.55) {
+        this.state.plantProgress = 0;
+        this.plantAnchor = { x: carrier.x, z: carrier.z };
+        return;
+      }
+      this.state.plantProgress = Math.min(1, this.state.plantProgress + dt / BOMB_PLANT_SECONDS);
+      if (this.state.plantProgress >= 1) {
+        carrier.hasBomb = false;
+        this.state.bombCarrierId = '';
+        this.state.bombStatus = 'planted';
+        this.state.bombSite = site.id;
+        this.state.bombX = site.x;
+        this.state.bombY = 0.22;
+        this.state.bombZ = site.z;
+        this.state.bombFuse = BOMB_FUSE_SECONDS;
+        this.state.defuseProgress = 0;
+        this.plantAnchor = null;
+        this.bombInteract.delete(carrier.id);
+      }
+    } else if (this.state.plantProgress > 0) {
+      this.state.plantProgress = 0;
+      this.plantAnchor = null;
     }
   }
 
   private endTacticalRound(winningTeam: 'alpha' | 'bravo', reason: string) {
+    if (this.state.roundPhase === 'round_end' || this.state.roundPhase === 'match_ended') return;
     if (this.roundTimerInterval) clearInterval(this.roundTimerInterval);
     this.state.roundPhase = 'round_end';
     this.state.phaseTimeRemaining = 6;

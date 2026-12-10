@@ -27,6 +27,18 @@ export interface MapObstacle {
   isCover?: boolean;
 }
 
+export interface BombSite {
+  id: 'A' | 'B';
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export const BOMB_PLANT_SECONDS = 3.6;
+export const BOMB_DEFUSE_SECONDS = 5;
+export const BOMB_FUSE_SECONDS = 40;
+export const BOMB_PICKUP_RADIUS = 1.75;
+
 export interface MapDef {
   id: MapId;
   name: string;
@@ -44,6 +56,7 @@ export interface MapDef {
   gravity: number;
   spawnPoints: SpawnPoint[];
   obstacles: MapObstacle[];
+  bombSites: BombSite[];
   jumpPads?: Array<{ x: number; y: number; z: number; radius: number; boostY?: number }>;
 }
 
@@ -58,42 +71,60 @@ export const MAP_REGISTRY: Record<MapId, MapDef> = {
     skyColor: '#4a607a',
     groundColor: '#64748b',
     fogColor: '#5b708a',
-    fogNear: 75,
-    fogFar: 230,
+    fogNear: 95,
+    fogFar: 360,
     ambientLightColor: '#cbd5e1',
     sunColor: '#ffedd5',
-    groundSize: [110, 110],
+    groundSize: [168, 176],
     gravity: 24,
     spawnPoints: [
-      // Alpha Team Spawns (Attacker South Courtyard)
-      { x: -15, y: 0, z: 42, yaw: 0, team: 'alpha' },
-      { x: -5, y: 0, z: 44, yaw: 0, team: 'alpha' },
-      { x: 5, y: 0, z: 44, yaw: 0, team: 'alpha' },
-      { x: 15, y: 0, z: 42, yaw: 0, team: 'alpha' },
-      { x: 0, y: 0, z: 46, yaw: 0, team: 'alpha' },
-      // Bravo Team Spawns (Defender North Control)
-      { x: -15, y: 0, z: -42, yaw: Math.PI, team: 'bravo' },
-      { x: -5, y: 0, z: -44, yaw: Math.PI, team: 'bravo' },
-      { x: 5, y: 0, z: -44, yaw: Math.PI, team: 'bravo' },
-      { x: 15, y: 0, z: -42, yaw: Math.PI, team: 'bravo' },
-      { x: 0, y: 0, z: -46, yaw: Math.PI, team: 'bravo' },
+      // Alpha attackers — south insertion yard
+      { x: -16, y: 0, z: 74, yaw: 0, team: 'alpha' },
+      { x: -6, y: 0, z: 76, yaw: 0, team: 'alpha' },
+      { x: 6, y: 0, z: 76, yaw: 0, team: 'alpha' },
+      { x: 16, y: 0, z: 74, yaw: 0, team: 'alpha' },
+      { x: 0, y: 0, z: 78, yaw: 0, team: 'alpha' },
+      // Bravo defenders — north control
+      { x: -16, y: 0, z: -74, yaw: Math.PI, team: 'bravo' },
+      { x: -6, y: 0, z: -76, yaw: Math.PI, team: 'bravo' },
+      { x: 6, y: 0, z: -76, yaw: Math.PI, team: 'bravo' },
+      { x: 16, y: 0, z: -74, yaw: Math.PI, team: 'bravo' },
+      { x: 0, y: 0, z: -78, yaw: Math.PI, team: 'bravo' },
+    ],
+    bombSites: [
+      { id: 'A', x: 38, z: -2, radius: 6.2 },
+      { id: 'B', x: -38, z: 2, radius: 6.2 },
     ],
     obstacles: [
-      // Central Research Unit-07 Core
+      // Central core stays on the origin so mid collision footprint remains x/z ±6
       { name: 'Central Reactor Core', x: 0, y: 5.0, z: 0, sizeX: 12, sizeY: 10, sizeZ: 12, color: '#64748b', accentColor: '#f97316', isCover: true },
-      // Mid Overhead Bridge
-      { name: 'Mid Bridge', x: 0, y: 6.5, z: 0, sizeX: 34, sizeY: 0.7, sizeZ: 4.5, color: '#475569', accentColor: '#38bdf8' },
-      // A Site (East Reactor & Generator)
-      { name: 'A-Site Reactor Building', x: 30, y: 4.5, z: 10, sizeX: 14, sizeY: 9, sizeZ: 20, color: '#526071', accentColor: '#f97316', isCover: true },
-      { name: 'A-Site Generator Block', x: 30, y: 4.5, z: -18, sizeX: 14, sizeY: 9, sizeZ: 18, color: '#475569', accentColor: '#38bdf8', isCover: true },
-      { name: 'A-Main Crate', x: 15, y: 1.5, z: 18, sizeX: 3.5, sizeY: 3.0, sizeZ: 5.0, color: '#64748b', accentColor: '#f97316', isCover: true },
-      // B Site (West Storage & Cargo)
-      { name: 'B-Site Storage Hall', x: -30, y: 4.5, z: 12, sizeX: 14, sizeY: 9, sizeZ: 22, color: '#526071', accentColor: '#f97316', isCover: true },
-      { name: 'B-Site Cargo Depot', x: -30, y: 4.5, z: -18, sizeX: 14, sizeY: 9, sizeZ: 18, color: '#475569', accentColor: '#38bdf8', isCover: true },
-      { name: 'B-Site Cargo Crate', x: -13, y: 1.5, z: -18, sizeX: 4.0, sizeY: 3.0, sizeZ: 4.0, color: '#64748b', accentColor: '#f97316', isCover: true },
-      // Mid Cover Barriers (keeps x=-8 clear for lanes)
-      { name: 'Mid Vent Cover West', x: -14, y: 1.6, z: 4, sizeX: 5.5, sizeY: 3.2, sizeZ: 1.6, color: '#94a3b8', accentColor: '#38bdf8', isCover: true },
-      { name: 'Mid Control Cover East', x: 14, y: 1.6, z: -4, sizeX: 5.5, sizeY: 3.2, sizeZ: 1.6, color: '#94a3b8', accentColor: '#f97316', isCover: true },
+      { name: 'Mid Bridge', x: 0, y: 7.2, z: 0, sizeX: 52, sizeY: 0.7, sizeZ: 5.2, color: '#475569', accentColor: '#38bdf8' },
+      // A site halls sit east of the plant circle at x=38
+      { name: 'A-Site Reactor Building', x: 58, y: 5.2, z: 16, sizeX: 16, sizeY: 10.4, sizeZ: 26, color: '#526071', accentColor: '#f97316', isCover: true },
+      { name: 'A-Site Generator Block', x: 58, y: 5.2, z: -28, sizeX: 16, sizeY: 10.4, sizeZ: 22, color: '#475569', accentColor: '#38bdf8', isCover: true },
+      { name: 'A Elbow Wall', x: 22, y: 3.4, z: 22, sizeX: 2.2, sizeY: 6.8, sizeZ: 24, color: '#64748b', accentColor: '#f97316', isCover: true },
+      { name: 'A Default Crate', x: 30, y: 1.15, z: 8, sizeX: 3.4, sizeY: 2.3, sizeZ: 4.2, color: '#64748b', accentColor: '#f97316', isCover: true },
+      { name: 'A Site Boxes', x: 46, y: 1.05, z: -8, sizeX: 4.6, sizeY: 2.1, sizeZ: 2.4, color: '#475569', accentColor: '#f97316', isCover: true },
+      // B site halls sit west of the plant circle at x=-38
+      { name: 'B-Site Storage Hall', x: -58, y: 5.2, z: 20, sizeX: 16, sizeY: 10.4, sizeZ: 26, color: '#526071', accentColor: '#f97316', isCover: true },
+      { name: 'B-Site Cargo Depot', x: -58, y: 5.2, z: -26, sizeX: 16, sizeY: 10.4, sizeZ: 22, color: '#475569', accentColor: '#38bdf8', isCover: true },
+      { name: 'B Elbow Wall', x: -22, y: 3.4, z: -22, sizeX: 2.2, sizeY: 6.8, sizeZ: 24, color: '#64748b', accentColor: '#38bdf8', isCover: true },
+      { name: 'B Cargo Crate', x: -30, y: 1.2, z: -8, sizeX: 4.2, sizeY: 2.4, sizeZ: 3.6, color: '#64748b', accentColor: '#f97316', isCover: true },
+      { name: 'B Site Boxes', x: -46, y: 1.0, z: 10, sizeX: 3.2, sizeY: 2.0, sizeZ: 5.0, color: '#475569', accentColor: '#38bdf8', isCover: true },
+      // Lane splitters leave a mid gap around the reactor
+      { name: 'East Lane Wall South', x: 16, y: 3.1, z: 42, sizeX: 1.8, sizeY: 6.2, sizeZ: 26, color: '#526071', isCover: true },
+      { name: 'East Lane Wall North', x: 16, y: 3.1, z: -42, sizeX: 1.8, sizeY: 6.2, sizeZ: 26, color: '#526071', isCover: true },
+      { name: 'West Lane Wall South', x: -16, y: 3.1, z: 42, sizeX: 1.8, sizeY: 6.2, sizeZ: 26, color: '#526071', isCover: true },
+      { name: 'West Lane Wall North', x: -16, y: 3.1, z: -42, sizeX: 1.8, sizeY: 6.2, sizeZ: 26, color: '#526071', isCover: true },
+      { name: 'Mid Vent Cover West', x: -22, y: 1.5, z: 6, sizeX: 6.2, sizeY: 3.0, sizeZ: 1.8, color: '#94a3b8', accentColor: '#38bdf8', isCover: true },
+      { name: 'Mid Control Cover East', x: 22, y: 1.5, z: -6, sizeX: 6.2, sizeY: 3.0, sizeZ: 1.8, color: '#94a3b8', accentColor: '#f97316', isCover: true },
+      // Spawn gates with a center opening
+      { name: 'South Gate Left', x: -32, y: 3.2, z: 62, sizeX: 28, sizeY: 6.4, sizeZ: 2.4, color: '#475569', accentColor: '#f97316', isCover: true },
+      { name: 'South Gate Right', x: 32, y: 3.2, z: 62, sizeX: 28, sizeY: 6.4, sizeZ: 2.4, color: '#475569', accentColor: '#f97316', isCover: true },
+      { name: 'North Gate Left', x: -32, y: 3.2, z: -62, sizeX: 28, sizeY: 6.4, sizeZ: 2.4, color: '#475569', accentColor: '#38bdf8', isCover: true },
+      { name: 'North Gate Right', x: 32, y: 3.2, z: -62, sizeX: 28, sizeY: 6.4, sizeZ: 2.4, color: '#475569', accentColor: '#38bdf8', isCover: true },
+      { name: 'Attacker Spawn Cover', x: 0, y: 1.0, z: 68, sizeX: 8, sizeY: 2.0, sizeZ: 1.6, color: '#64748b', isCover: true },
+      { name: 'Defender Spawn Cover', x: 0, y: 1.0, z: -68, sizeX: 8, sizeY: 2.0, sizeZ: 1.6, color: '#64748b', isCover: true },
     ],
   },
 
@@ -107,40 +138,44 @@ export const MAP_REGISTRY: Record<MapId, MapDef> = {
     skyColor: '#2c4c5e',
     groundColor: '#4b6575',
     fogColor: '#3b5b6e',
-    fogNear: 60,
-    fogFar: 205,
+    fogNear: 80,
+    fogFar: 340,
     ambientLightColor: '#99f6e4',
     sunColor: '#e0f2fe',
-    groundSize: [110, 110],
+    groundSize: [176, 168],
     gravity: 24,
     spawnPoints: [
-      // Alpha Team Spawns (West Breakwater Pier)
-      { x: -40, y: 0, z: -12, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -40, y: 0, z: 0, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -40, y: 0, z: 12, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -44, y: 0, z: -6, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -44, y: 0, z: 6, yaw: Math.PI / 2, team: 'alpha' },
-      // Bravo Team Spawns (East Turbine Bay)
-      { x: 40, y: 0, z: -12, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 40, y: 0, z: 0, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 40, y: 0, z: 12, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 44, y: 0, z: -6, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 44, y: 0, z: 6, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: -74, y: 0, z: -14, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -74, y: 0, z: 0, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -74, y: 0, z: 14, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -78, y: 0, z: -7, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -78, y: 0, z: 7, yaw: Math.PI / 2, team: 'alpha' },
+      { x: 74, y: 0, z: -14, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 74, y: 0, z: 0, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 74, y: 0, z: 14, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 78, y: 0, z: -7, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 78, y: 0, z: 7, yaw: -Math.PI / 2, team: 'bravo' },
+    ],
+    bombSites: [
+      { id: 'A', x: 0, z: -28, radius: 6.4 },
+      { id: 'B', x: 0, z: 28, radius: 6.4 },
     ],
     obstacles: [
-      // Central Spillway Core
       { name: 'Spillway Reactor', x: 0, y: 4.0, z: 0, sizeX: 10, sizeY: 8, sizeZ: 10, color: '#3b667a', accentColor: '#2dd4bf', isCover: true },
-      // North Sea Wall & South Turbine Hall
-      { name: 'North Sea Wall', x: 0, y: 4.0, z: -26, sizeX: 26, sizeY: 8, sizeZ: 10, color: '#475569', accentColor: '#eab308', isCover: true },
-      { name: 'South Turbine Hall', x: 0, y: 4.0, z: 26, sizeX: 26, sizeY: 8, sizeZ: 10, color: '#475569', accentColor: '#2dd4bf', isCover: true },
-      // 4 Coastal Breakwater Pillars
-      { name: 'Breakwater Pillar NW', x: -18, y: 4.5, z: -14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#64748b', accentColor: '#2dd4bf', isCover: true },
-      { name: 'Breakwater Pillar NE', x: 18, y: 4.5, z: -14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#64748b', accentColor: '#eab308', isCover: true },
-      { name: 'Breakwater Pillar SW', x: -18, y: 4.5, z: 14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#64748b', accentColor: '#eab308', isCover: true },
-      { name: 'Breakwater Pillar SE', x: 18, y: 4.5, z: 14, sizeX: 6, sizeY: 9, sizeZ: 6, color: '#64748b', accentColor: '#2dd4bf', isCover: true },
-      // Floodgate Cover Barriers
-      { name: 'Floodgate Console West', x: -9, y: 1.2, z: 0, sizeX: 2.0, sizeY: 2.4, sizeZ: 5.5, color: '#0d9488', accentColor: '#2dd4bf', isCover: true },
-      { name: 'Floodgate Console East', x: 9, y: 1.2, z: 0, sizeX: 2.0, sizeY: 2.4, sizeZ: 5.5, color: '#0d9488', accentColor: '#eab308', isCover: true },
+      { name: 'North Sea Wall', x: 0, y: 4.4, z: -52, sizeX: 40, sizeY: 8.8, sizeZ: 12, color: '#475569', accentColor: '#eab308', isCover: true },
+      { name: 'South Turbine Hall', x: 0, y: 4.4, z: 52, sizeX: 40, sizeY: 8.8, sizeZ: 12, color: '#475569', accentColor: '#2dd4bf', isCover: true },
+      { name: 'Breakwater Pillar NW', x: -28, y: 4.8, z: -18, sizeX: 7, sizeY: 9.6, sizeZ: 7, color: '#64748b', accentColor: '#2dd4bf', isCover: true },
+      { name: 'Breakwater Pillar NE', x: 28, y: 4.8, z: -18, sizeX: 7, sizeY: 9.6, sizeZ: 7, color: '#64748b', accentColor: '#eab308', isCover: true },
+      { name: 'Breakwater Pillar SW', x: -28, y: 4.8, z: 18, sizeX: 7, sizeY: 9.6, sizeZ: 7, color: '#64748b', accentColor: '#eab308', isCover: true },
+      { name: 'Breakwater Pillar SE', x: 28, y: 4.8, z: 18, sizeX: 7, sizeY: 9.6, sizeZ: 7, color: '#64748b', accentColor: '#2dd4bf', isCover: true },
+      { name: 'West Catwalk Wall', x: -46, y: 3.2, z: 0, sizeX: 3, sizeY: 6.4, sizeZ: 36, color: '#3b667a', isCover: true },
+      { name: 'East Catwalk Wall', x: 46, y: 3.2, z: 0, sizeX: 3, sizeY: 6.4, sizeZ: 36, color: '#3b667a', isCover: true },
+      { name: 'A Site Crate', x: -10, y: 1.15, z: -34, sizeX: 4.2, sizeY: 2.3, sizeZ: 3.2, color: '#0d9488', accentColor: '#eab308', isCover: true },
+      { name: 'B Site Crate', x: 10, y: 1.15, z: 34, sizeX: 4.2, sizeY: 2.3, sizeZ: 3.2, color: '#0d9488', accentColor: '#2dd4bf', isCover: true },
+      { name: 'Floodgate Console West', x: -12, y: 1.2, z: 0, sizeX: 2.2, sizeY: 2.4, sizeZ: 6.5, color: '#0d9488', accentColor: '#2dd4bf', isCover: true },
+      { name: 'Floodgate Console East', x: 12, y: 1.2, z: 0, sizeX: 2.2, sizeY: 2.4, sizeZ: 6.5, color: '#0d9488', accentColor: '#eab308', isCover: true },
+      { name: 'West Pier Cover', x: -62, y: 1.1, z: 0, sizeX: 2.4, sizeY: 2.2, sizeZ: 10, color: '#475569', isCover: true },
+      { name: 'East Pier Cover', x: 62, y: 1.1, z: 0, sizeX: 2.4, sizeY: 2.2, sizeZ: 10, color: '#475569', isCover: true },
     ],
   },
 
@@ -154,41 +189,44 @@ export const MAP_REGISTRY: Record<MapId, MapDef> = {
     skyColor: '#c98a55',
     groundColor: '#c2925e',
     fogColor: '#c79362',
-    fogNear: 75,
-    fogFar: 240,
+    fogNear: 100,
+    fogFar: 380,
     ambientLightColor: '#fde68a',
     sunColor: '#fffbeb',
-    groundSize: [120, 120],
+    groundSize: [184, 184],
     gravity: 24,
     spawnPoints: [
-      // Alpha Team Spawns (Attacker South Gate)
-      { x: -18, y: 0, z: 46, yaw: 0, team: 'alpha' },
-      { x: -8, y: 0, z: 48, yaw: 0, team: 'alpha' },
-      { x: 8, y: 0, z: 48, yaw: 0, team: 'alpha' },
-      { x: 18, y: 0, z: 46, yaw: 0, team: 'alpha' },
-      { x: 0, y: 0, z: 50, yaw: 0, team: 'alpha' },
-      // Bravo Team Spawns (Defender North Hangar)
-      { x: -18, y: 0, z: -46, yaw: Math.PI, team: 'bravo' },
-      { x: -8, y: 0, z: -48, yaw: Math.PI, team: 'bravo' },
-      { x: 8, y: 0, z: -48, yaw: Math.PI, team: 'bravo' },
-      { x: 18, y: 0, z: -46, yaw: Math.PI, team: 'bravo' },
-      { x: 0, y: 0, z: -50, yaw: Math.PI, team: 'bravo' },
+      { x: -18, y: 0, z: 78, yaw: 0, team: 'alpha' },
+      { x: -8, y: 0, z: 80, yaw: 0, team: 'alpha' },
+      { x: 8, y: 0, z: 80, yaw: 0, team: 'alpha' },
+      { x: 18, y: 0, z: 78, yaw: 0, team: 'alpha' },
+      { x: 0, y: 0, z: 82, yaw: 0, team: 'alpha' },
+      { x: -18, y: 0, z: -78, yaw: Math.PI, team: 'bravo' },
+      { x: -8, y: 0, z: -80, yaw: Math.PI, team: 'bravo' },
+      { x: 8, y: 0, z: -80, yaw: Math.PI, team: 'bravo' },
+      { x: 18, y: 0, z: -78, yaw: Math.PI, team: 'bravo' },
+      { x: 0, y: 0, z: -82, yaw: Math.PI, team: 'bravo' },
+    ],
+    bombSites: [
+      { id: 'A', x: 42, z: 8, radius: 6.5 },
+      { id: 'B', x: -42, z: -8, radius: 6.5 },
     ],
     obstacles: [
-      // Central Research Array D7 Keep
-      { name: 'Research Array D7', x: 0, y: 4.0, z: 0, sizeX: 16, sizeY: 8, sizeZ: 14, color: '#9ca3af', accentColor: '#f97316', isCover: true },
-      // North & South Fortress Gates
-      { name: 'North Hangar Gate', x: 0, y: 3.5, z: -32, sizeX: 30, sizeY: 7, sizeZ: 5, color: '#b45309', accentColor: '#f59e0b', isCover: true },
-      { name: 'South Desert Gate', x: 0, y: 3.5, z: 32, sizeX: 30, sizeY: 7, sizeZ: 5, color: '#b45309', accentColor: '#f59e0b', isCover: true },
-      // East Watchtower (A Site Launchpad)
-      { name: 'East Watchtower', x: 34, y: 6.0, z: 0, sizeX: 8, sizeY: 12, sizeZ: 8, color: '#78716c', accentColor: '#f97316', isCover: true },
-      // West Hangar Depot (B Site)
-      { name: 'West Hangar Depot', x: -34, y: 3.0, z: 0, sizeX: 10, sizeY: 6, sizeZ: 28, color: '#92400e', accentColor: '#f97316', isCover: true },
-      // Shipping Containers & Sandbags
-      { name: 'Launchpad Crate West', x: -14, y: 1.6, z: 16, sizeX: 3.2, sizeY: 3.2, sizeZ: 7.0, color: '#d97706', accentColor: '#f97316', isCover: true },
-      { name: 'Launchpad Crate East', x: 14, y: 1.6, z: -16, sizeX: 3.2, sizeY: 3.2, sizeZ: 7.0, color: '#d97706', accentColor: '#f97316', isCover: true },
-      { name: 'Sandbag Barricade A', x: 12, y: 0.8, z: 12, sizeX: 6.0, sizeY: 1.6, sizeZ: 1.5, color: '#ca8a04', isCover: true },
-      { name: 'Sandbag Barricade B', x: -12, y: 0.8, z: -12, sizeX: 6.0, sizeY: 1.6, sizeZ: 1.5, color: '#ca8a04', isCover: true },
+      { name: 'Research Array D7', x: 0, y: 4.2, z: 0, sizeX: 16, sizeY: 8.4, sizeZ: 14, color: '#9ca3af', accentColor: '#f97316', isCover: true },
+      { name: 'North Hangar Left', x: -28, y: 3.6, z: -54, sizeX: 26, sizeY: 7.2, sizeZ: 6, color: '#b45309', accentColor: '#f59e0b', isCover: true },
+      { name: 'North Hangar Right', x: 28, y: 3.6, z: -54, sizeX: 26, sizeY: 7.2, sizeZ: 6, color: '#b45309', accentColor: '#f59e0b', isCover: true },
+      { name: 'South Gate Left', x: -28, y: 3.6, z: 54, sizeX: 26, sizeY: 7.2, sizeZ: 6, color: '#b45309', accentColor: '#f59e0b', isCover: true },
+      { name: 'South Gate Right', x: 28, y: 3.6, z: 54, sizeX: 26, sizeY: 7.2, sizeZ: 6, color: '#b45309', accentColor: '#f59e0b', isCover: true },
+      { name: 'East Watchtower', x: 62, y: 6.4, z: 0, sizeX: 9, sizeY: 12.8, sizeZ: 9, color: '#78716c', accentColor: '#f97316', isCover: true },
+      { name: 'West Hangar Depot', x: -62, y: 3.4, z: 0, sizeX: 12, sizeY: 6.8, sizeZ: 36, color: '#92400e', accentColor: '#f97316', isCover: true },
+      { name: 'A Site Pallet', x: 34, y: 1.15, z: 16, sizeX: 4.4, sizeY: 2.3, sizeZ: 3.2, color: '#d97706', accentColor: '#f97316', isCover: true },
+      { name: 'B Site Pallet', x: -34, y: 1.15, z: -16, sizeX: 4.4, sizeY: 2.3, sizeZ: 3.2, color: '#d97706', accentColor: '#f97316', isCover: true },
+      { name: 'Launchpad Crate West', x: -18, y: 1.6, z: 24, sizeX: 3.4, sizeY: 3.2, sizeZ: 8, color: '#d97706', accentColor: '#f97316', isCover: true },
+      { name: 'Launchpad Crate East', x: 18, y: 1.6, z: -24, sizeX: 3.4, sizeY: 3.2, sizeZ: 8, color: '#d97706', accentColor: '#f97316', isCover: true },
+      { name: 'Sandbag Barricade A', x: 24, y: 0.85, z: -2, sizeX: 7.5, sizeY: 1.7, sizeZ: 1.6, color: '#ca8a04', isCover: true },
+      { name: 'Sandbag Barricade B', x: -24, y: 0.85, z: 2, sizeX: 7.5, sizeY: 1.7, sizeZ: 1.6, color: '#ca8a04', isCover: true },
+      { name: 'Mid Canyon Rock', x: 0, y: 1.7, z: 28, sizeX: 6, sizeY: 3.4, sizeZ: 5, color: '#a16207', isCover: true },
+      { name: 'Mid Canyon Rock North', x: 0, y: 1.7, z: -28, sizeX: 6, sizeY: 3.4, sizeZ: 5, color: '#a16207', isCover: true },
     ],
   },
 
@@ -202,41 +240,43 @@ export const MAP_REGISTRY: Record<MapId, MapDef> = {
     skyColor: '#1e293b',
     groundColor: '#475569',
     fogColor: '#1e293b',
-    fogNear: 60,
-    fogFar: 195,
+    fogNear: 70,
+    fogFar: 300,
     ambientLightColor: '#94a3b8',
     sunColor: '#e0f2fe',
-    groundSize: [106, 106],
+    groundSize: [164, 172],
     gravity: 24,
     spawnPoints: [
-      // Alpha Team Spawns (West Concourse)
-      { x: -38, y: 0, z: -14, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -38, y: 0, z: 0, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -38, y: 0, z: 14, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -44, y: 0, z: -7, yaw: Math.PI / 2, team: 'alpha' },
-      { x: -44, y: 0, z: 7, yaw: Math.PI / 2, team: 'alpha' },
-      // Bravo Team Spawns (East Maintenance)
-      { x: 38, y: 0, z: -14, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 38, y: 0, z: 0, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 38, y: 0, z: 14, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 44, y: 0, z: -7, yaw: -Math.PI / 2, team: 'bravo' },
-      { x: 44, y: 0, z: 7, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: -68, y: 0, z: -14, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -68, y: 0, z: 0, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -68, y: 0, z: 14, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -74, y: 0, z: -7, yaw: Math.PI / 2, team: 'alpha' },
+      { x: -74, y: 0, z: 7, yaw: Math.PI / 2, team: 'alpha' },
+      { x: 68, y: 0, z: -14, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 68, y: 0, z: 0, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 68, y: 0, z: 14, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 74, y: 0, z: -7, yaw: -Math.PI / 2, team: 'bravo' },
+      { x: 74, y: 0, z: 7, yaw: -Math.PI / 2, team: 'bravo' },
+    ],
+    bombSites: [
+      { id: 'A', x: 0, z: -30, radius: 6.2 },
+      { id: 'B', x: 0, z: 30, radius: 6.2 },
     ],
     obstacles: [
-      // Central Transit Node U3 Pillar
       { name: 'Transit Node U3 Pillar', x: 0, y: 4.5, z: 0, sizeX: 10, sizeY: 9, sizeZ: 10, color: '#64748b', accentColor: '#00f0ff', isCover: true },
-      // Upper Metro Catwalks
-      { name: 'Upper Catwalk X', x: 0, y: 6.0, z: 0, sizeX: 40, sizeY: 0.6, sizeZ: 4.5, color: '#475569', accentColor: '#ec4899' },
-      // Parked Metro Train Cars on Mid Platform
-      { name: 'Metro Train Car A', x: -13, y: 2.0, z: -12, sizeX: 16, sizeY: 4.0, sizeZ: 3.6, color: '#334155', accentColor: '#00f0ff', isCover: true },
-      { name: 'Metro Train Car B', x: 13, y: 2.0, z: 12, sizeX: 16, sizeY: 4.0, sizeZ: 3.6, color: '#334155', accentColor: '#ec4899', isCover: true },
-      // A Site (North Control Platform)
-      { name: 'A-Site Control Hall', x: 0, y: 4.0, z: -28, sizeX: 26, sizeY: 8, sizeZ: 12, color: '#475569', accentColor: '#00f0ff', isCover: true },
-      // B Site (South Depot Maintenance)
-      { name: 'B-Site Depot Hall', x: 0, y: 4.0, z: 28, sizeX: 26, sizeY: 8, sizeZ: 12, color: '#475569', accentColor: '#ec4899', isCover: true },
-      // Platform Ticket Kiosks & Utility Crates
-      { name: 'Platform Crate West', x: -16, y: 1.3, z: 12, sizeX: 4.5, sizeY: 2.6, sizeZ: 3.5, color: '#64748b', accentColor: '#00f0ff', isCover: true },
-      { name: 'Platform Crate East', x: 16, y: 1.3, z: -12, sizeX: 4.5, sizeY: 2.6, sizeZ: 3.5, color: '#64748b', accentColor: '#ec4899', isCover: true },
+      { name: 'Upper Catwalk X', x: 0, y: 7.4, z: 0, sizeX: 56, sizeY: 0.6, sizeZ: 5, color: '#475569', accentColor: '#ec4899' },
+      { name: 'Metro Train Car A', x: -20, y: 2.0, z: -14, sizeX: 22, sizeY: 4.0, sizeZ: 3.8, color: '#334155', accentColor: '#00f0ff', isCover: true },
+      { name: 'Metro Train Car B', x: 20, y: 2.0, z: 14, sizeX: 22, sizeY: 4.0, sizeZ: 3.8, color: '#334155', accentColor: '#ec4899', isCover: true },
+      { name: 'A-Site Control Hall', x: 0, y: 4.2, z: -52, sizeX: 34, sizeY: 8.4, sizeZ: 14, color: '#475569', accentColor: '#00f0ff', isCover: true },
+      { name: 'B-Site Depot Hall', x: 0, y: 4.2, z: 52, sizeX: 34, sizeY: 8.4, sizeZ: 14, color: '#475569', accentColor: '#ec4899', isCover: true },
+      { name: 'North Platform Wall', x: 28, y: 3.2, z: -30, sizeX: 2.2, sizeY: 6.4, sizeZ: 18, color: '#334155', isCover: true },
+      { name: 'South Platform Wall', x: -28, y: 3.2, z: 30, sizeX: 2.2, sizeY: 6.4, sizeZ: 18, color: '#334155', isCover: true },
+      { name: 'Platform Crate West', x: -22, y: 1.3, z: 22, sizeX: 4.8, sizeY: 2.6, sizeZ: 3.6, color: '#64748b', accentColor: '#00f0ff', isCover: true },
+      { name: 'Platform Crate East', x: 22, y: 1.3, z: -22, sizeX: 4.8, sizeY: 2.6, sizeZ: 3.6, color: '#64748b', accentColor: '#ec4899', isCover: true },
+      { name: 'A Site Bench', x: 12, y: 0.9, z: -36, sizeX: 5.5, sizeY: 1.8, sizeZ: 1.6, color: '#475569', accentColor: '#00f0ff', isCover: true },
+      { name: 'B Site Bench', x: -12, y: 0.9, z: 36, sizeX: 5.5, sizeY: 1.8, sizeZ: 1.6, color: '#475569', accentColor: '#ec4899', isCover: true },
+      { name: 'West Concourse Pillar', x: -48, y: 4.2, z: 0, sizeX: 4, sizeY: 8.4, sizeZ: 4, color: '#64748b', isCover: true },
+      { name: 'East Concourse Pillar', x: 48, y: 4.2, z: 0, sizeX: 4, sizeY: 8.4, sizeZ: 4, color: '#64748b', isCover: true },
     ],
   },
 };

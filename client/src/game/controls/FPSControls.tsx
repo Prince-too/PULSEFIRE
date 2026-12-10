@@ -112,13 +112,12 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       const primary = store.primaryWeapon;
       const secondary = store.secondaryWeapon || WeaponId.SIDEARM;
 
+      store.setActiveGrenade(null);
       if (e.deltaY > 0) {
-        // Scroll down -> switch to secondary
         if (secondary && store.currentWeapon !== secondary) {
           colyseusManager.sendSwitchWeapon(secondary as WeaponId);
         }
       } else if (e.deltaY < 0) {
-        // Scroll up -> switch to primary
         if (primary && store.currentWeapon !== primary) {
           colyseusManager.sendSwitchWeapon(primary as WeaponId);
         }
@@ -200,6 +199,8 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       } else if (e.code === 'Digit5') {
         const store = useGameStore.getState();
         if (store.smokeGrenades > 0) store.setActiveGrenade('smoke');
+      } else if (e.code === 'KeyF') {
+        colyseusManager.sendBombInteract(true);
       } else if (e.code === 'KeyG') {
         const store = useGameStore.getState();
         if (!store.isDead && store.matchStatus === 'in_progress' && store.roundPhase !== 'buy_phase') {
@@ -229,6 +230,9 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
 
       if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
         isCrouchingRef.current = false;
+      }
+      if (e.code === 'KeyF') {
+        colyseusManager.sendBombInteract(false);
       }
     };
 

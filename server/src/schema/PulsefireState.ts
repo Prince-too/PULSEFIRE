@@ -35,6 +35,17 @@ export class PulsefireState extends Schema {
   @type('number') alphaScore: number = 0;
   @type('number') bravoScore: number = 0;
 
+  // Tactical bomb: idle | carried | dropped | planted | defused | exploded
+  @type('string') bombStatus: string = 'idle';
+  @type('string') bombCarrierId: string = '';
+  @type('string') bombSite: string = '';
+  @type('number') bombX: number = 0;
+  @type('number') bombY: number = 0.15;
+  @type('number') bombZ: number = 0;
+  @type('number') bombFuse: number = 0;
+  @type('number') plantProgress: number = 0;
+  @type('number') defuseProgress: number = 0;
+
   // Post match outcome
   @type('string') winnerId: string = '';
   @type('string') winnerName: string = '';
