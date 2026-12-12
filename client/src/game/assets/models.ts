@@ -33,7 +33,7 @@ export function accessoryVisible(characterId: string, name: string) {
   if (name === 'acc_hood' || name === 'acc_cape') return onyx;
   if (name === 'acc_plate') return mason;
   if (name === 'acc_collar') return cipher || vector;
-  if (name === 'acc_vest') return cipher || characterId === 'medic';
+  if (name === 'acc_vest') return false;
   if (name === 'acc_pack') return !cipher && !onyx;
   return true;
 }

@@ -9,7 +9,7 @@ export const GltfWeapon: React.FC<{ weaponId: string }> = ({ weaponId }) => {
   const url = WEAPON_MODEL[weaponId] || WEAPON_MODEL[WeaponId.SIDEARM];
   const gltf = useGLTF(url);
   const model = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
-  return <primitive object={model} scale={1.15} />;
+  return <primitive object={model} scale={1.65} position={[0, -0.02, 0.02]} />;
 };
 
 export const GltfGrenade: React.FC<{ kind: 'frag' | 'flash' | 'smoke' }> = ({ kind }) => {

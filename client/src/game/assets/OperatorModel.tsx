@@ -39,14 +39,17 @@ export const OperatorModel: React.FC<OperatorModelProps> = ({
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       mesh.frustumCulled = false;
-      if (Array.isArray(mesh.material)) return;
-      mesh.material = mesh.material.clone();
-      const mat = mesh.material as THREE.MeshStandardMaterial;
-      if (mat.name === 'cloth' || mesh.name === 'acc_hood') mat.color.set(colors.cloth);
-      if (mat.name === 'accent' || mesh.name === 'acc_emblem' || mesh.name === 'acc_collar') {
-        mat.color.set(colors.accent);
-        mat.emissive?.set(colors.accent);
-      }
+      const slots = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const cloned = slots.map((slot) => {
+        const mat = slot.clone() as THREE.MeshStandardMaterial;
+        if (mat.name === 'cloth' || mat.name === 'vest' || mesh.name === 'acc_hood') mat.color.set(colors.cloth);
+        if (mat.name === 'accent' || mat.name === 'cape' || mesh.name === 'acc_emblem' || mesh.name === 'acc_collar') {
+          mat.color.set(colors.accent);
+          if (mat.emissive) mat.emissive.set(colors.accent);
+        }
+        return mat;
+      });
+      mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
       if (mesh.name.startsWith('acc_')) mesh.visible = accessoryVisible(characterId, mesh.name);
     });
     const hand = root.getObjectByName('hand.R');

@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { MapId, MAP_REGISTRY } from '../../../../shared/src/maps';
-import { Structure } from './Structure';
+import { Structure, StreetModule } from './Structure';
 
 interface ArenaMapProps {
   mapId: MapId;
@@ -192,29 +192,21 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
         <BillboardSiteLabel key={`site_${site.label}`} pos={site.pos} label={site.label} color={site.color} />
       ))}
 
-      {/* 3. Full-Height Architectural Perimeter Facility Walls */}
-      {[
-        { pos: [0, 4.5, -groundD / 2] as [number, number, number], size: [groundW, 9, 1.2] as [number, number, number], trimPos: [0, 9.05, -groundD / 2] as [number, number, number], trimSize: [groundW, 0.25, 1.3] as [number, number, number] },
-        { pos: [0, 4.5, groundD / 2] as [number, number, number], size: [groundW, 9, 1.2] as [number, number, number], trimPos: [0, 9.05, groundD / 2] as [number, number, number], trimSize: [groundW, 0.25, 1.3] as [number, number, number] },
-        { pos: [-groundW / 2, 4.5, 0] as [number, number, number], size: [1.2, 9, groundD] as [number, number, number], trimPos: [-groundW / 2, 9.05, 0] as [number, number, number], trimSize: [1.3, 0.25, groundD] as [number, number, number] },
-        { pos: [groundW / 2, 4.5, 0] as [number, number, number], size: [1.2, 9, groundD] as [number, number, number], trimPos: [groundW / 2, 9.05, 0] as [number, number, number], trimSize: [1.3, 0.25, groundD] as [number, number, number] },
-      ].map((wall, idx) => (
-        <group key={`perim_${idx}`}>
-          <mesh position={wall.pos} receiveShadow castShadow>
-            <boxGeometry args={wall.size} />
-            <meshStandardMaterial
-              map={wallTexture || undefined}
-              color={wallBaseColor}
-              roughness={0.75}
-              metalness={0.1}
-            />
-          </mesh>
-          <mesh position={wall.trimPos}>
-            <boxGeometry args={wall.trimSize} />
-            <meshBasicMaterial color={accentPrimary} />
-          </mesh>
-        </group>
-      ))}
+      {/* Broken perimeter of separate building modules, with sky between them. */}
+      {[-1, 1].flatMap((side) => {
+        const blocks = [];
+        for (let x = -groundW / 2 + 8; x < groundW / 2 - 6; x += 9) {
+          blocks.push(
+            <StreetModule key={`px-${side}-${x}`} position={[x, 2.1, side * (groundD / 2 - 2)]} rotation={[0, side > 0 ? Math.PI : 0, 0]} />
+          );
+        }
+        for (let z = -groundD / 2 + 8; z < groundD / 2 - 6; z += 9) {
+          blocks.push(
+            <StreetModule key={`pz-${side}-${z}`} position={[side * (groundW / 2 - 2), 2.1, z]} rotation={[0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0]} />
+          );
+        }
+        return blocks;
+      })}
 
       {/* ============================================================= */}
       {/* 4. MAP-SPECIFIC LANDMARKS & ARCHITECTURE                      */}
