@@ -1,20 +1,15 @@
 'use client';
 
-import React, { useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import React from 'react';
+import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import * as THREE from 'three';
 import { RemotePlayer } from '../../game/canvas/RemotePlayer';
 import { CharacterId, CHARACTER_REGISTRY } from '../../../../shared/src/characters';
 import { useGameStore } from '../../store/useGameStore';
 
 const Turntable: React.FC<{ characterId: string }> = ({ characterId }) => {
-  const rig = useRef<THREE.Group>(null);
-  useFrame((_, delta) => {
-    if (rig.current) rig.current.rotation.y += delta * 0.35;
-  });
   return (
-    <group ref={rig}>
+    <group>
       <RemotePlayer
         id="preview"
         name=" "
@@ -22,7 +17,7 @@ const Turntable: React.FC<{ characterId: string }> = ({ characterId }) => {
         targetX={0}
         targetY={0}
         targetZ={0}
-        yaw={0.4}
+        yaw={0}
         pitch={0}
         health={100}
         maxHealth={100}
@@ -40,13 +35,13 @@ export const OperatorStage: React.FC = () => {
 
   return (
     <div className="relative h-72 overflow-hidden border border-slate-800 bg-[#0b0d12]">
-      <Canvas camera={{ position: [1.5, 1.25, -2.6], fov: 32 }}>
+      <Canvas camera={{ position: [0.2, 1.2, -2.7], fov: 26 }}>
         <color attach="background" args={['#0b0d12']} />
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[3, 5, 2]} intensity={1.6} />
-        <directionalLight position={[-3, 2, -2]} intensity={0.4} color={char.accentColor} />
+        <ambientLight intensity={1.1} />
+        <directionalLight position={[0, 3, -4]} intensity={2.4} />
+        <directionalLight position={[2, 4, 2]} intensity={0.8} color={char.accentColor} />
         <Turntable characterId={characterId} />
-        <OrbitControls target={[0, 0.95, 0]} enablePan={false} minDistance={1.8} maxDistance={4.2} />
+        <OrbitControls target={[0, 1.05, 0]} enablePan={false} minDistance={1.7} maxDistance={4.2} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
           <circleGeometry args={[1.3, 40]} />
           <meshStandardMaterial color="#111827" metalness={0.4} roughness={0.6} />
