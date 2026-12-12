@@ -76,6 +76,7 @@ export class ColyseusManager {
       mapId: options.mapId,
       gameMode: options.gameMode,
       isPrivate: options.isPrivate,
+      characterId: useGameStore.getState().characterId,
     });
 
     useGameStore.getState().setIsConnected(true);

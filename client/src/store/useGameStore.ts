@@ -140,6 +140,10 @@ interface GameStore {
   setShowScoreboard: (show: boolean) => void;
   isPaused: boolean;
   setIsPaused: (paused: boolean) => void;
+  pausePanel: 'root' | 'settings' | 'controls' | 'audio' | 'video' | 'match';
+  setPausePanel: (panel: 'root' | 'settings' | 'controls' | 'audio' | 'video' | 'match') => void;
+  keybinds: Record<string, string>;
+  setKeybind: (action: string, code: string) => void;
 
   // Players list in room
   players: PlayerSummary[];
@@ -216,7 +220,7 @@ export const useGameStore = create<GameStore>((set) => ({
   setArmor: (armor, maxArmor) => set((s) => ({ armor, maxArmor: maxArmor !== undefined ? maxArmor : s.maxArmor })),
   credits: 800,
   setCredits: (credits) => set({ credits }),
-  characterId: 'scout',
+  characterId: 'disruptor',
   setCharacterId: (characterId) => set({ characterId }),
   abilityCooldownSeconds: 0,
   setAbilityCooldownSeconds: (abilityCooldownSeconds) => set({ abilityCooldownSeconds }),
@@ -302,7 +306,27 @@ export const useGameStore = create<GameStore>((set) => ({
   showScoreboard: false,
   setShowScoreboard: (showScoreboard) => set({ showScoreboard }),
   isPaused: false,
-  setIsPaused: (isPaused) => set({ isPaused }),
+  setIsPaused: (isPaused) => set({ isPaused, pausePanel: isPaused ? 'root' : 'root' }),
+  pausePanel: 'root',
+  setPausePanel: (pausePanel) => set({ pausePanel }),
+  keybinds: {
+    forward: 'KeyW',
+    back: 'KeyS',
+    left: 'KeyA',
+    right: 'KeyD',
+    jump: 'Space',
+    crouch: 'KeyC',
+    reload: 'KeyR',
+    ability: 'KeyE',
+    bomb: 'KeyF',
+    primary: 'Digit1',
+    secondary: 'Digit2',
+    frag: 'Digit3',
+    flash: 'Digit4',
+    smoke: 'Digit5',
+  },
+  setKeybind: (action, code) =>
+    set((state) => ({ keybinds: { ...state.keybinds, [action]: code } })),
 
   players: [],
   setPlayers: (players) => set({ players }),

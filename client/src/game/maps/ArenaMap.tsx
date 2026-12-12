@@ -26,25 +26,29 @@ function createProceduralSurfaceTexture(
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle surface grain / concrete aggregate
   ctx.fillStyle = speckleHex;
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 700; i++) {
     const x = (i * 73) % 256;
     const y = (i * 137) % 256;
-    ctx.fillRect(x, y, 2, 2);
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(x, y, i % 5 === 0 ? 3 : 1, 1);
   }
+  ctx.globalAlpha = 1;
 
-  // Architectural slab / tile grid lines
   ctx.strokeStyle = lineHex;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(0, 0, 256, 256);
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(128, 0);
-  ctx.lineTo(128, 256);
-  ctx.moveTo(0, 128);
-  ctx.lineTo(256, 128);
-  ctx.stroke();
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 64, 0);
+    ctx.lineTo(i * 64, 256);
+    ctx.moveTo(0, i * 64);
+    ctx.lineTo(256, i * 64);
+    ctx.stroke();
+  }
+  ctx.fillStyle = lineHex;
+  ctx.globalAlpha = 0.18;
+  ctx.fillRect(8, 120, 240, 10);
+  ctx.globalAlpha = 1;
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -88,6 +92,22 @@ const BillboardSiteLabel: React.FC<{ pos: [number, number, number]; label: strin
   );
 };
 
+const SkyDome: React.FC<{ zenith: string; horizon: string }> = ({ zenith, horizon }) => (
+  <mesh frustumCulled={false}>
+    <sphereGeometry args={[420, 24, 16]} />
+    <shaderMaterial
+      side={THREE.BackSide}
+      depthWrite={false}
+      uniforms={{
+        zenith: { value: new THREE.Color(zenith) },
+        horizon: { value: new THREE.Color(horizon) },
+      }}
+      vertexShader={`varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`}
+      fragmentShader={`varying vec3 vPos; uniform vec3 zenith; uniform vec3 horizon; void main(){ float h = normalize(vPos).y; float t = smoothstep(-0.05, 0.55, h); gl_FragColor = vec4(mix(horizon, zenith, t), 1.0); }`}
+    />
+  </mesh>
+);
+
 export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
   const mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
   const jumpPadsRef = useRef<THREE.Group>(null);
@@ -123,7 +143,7 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
 
   const wallTexture = useMemo(() => {
     // Neutral light base so obstacle/wall color tints cleanly without double-darkening
-    return createProceduralSurfaceTexture('#e2e8f0', '#94a3b8', '#cbd5e1', 8);
+    return createProceduralSurfaceTexture('#6b7280', '#3f4754', '#9ca3af', 6);
   }, []);
 
   const accentPrimary = isDeadlock
@@ -151,6 +171,10 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
 
   return (
     <group>
+      <SkyDome
+        zenith={isDustline ? '#6b3a22' : isMonsoon ? '#102430' : isUndercurrent ? '#070b12' : '#172033'}
+        horizon={isDustline ? '#e7b48a' : isMonsoon ? '#7f9aa6' : isUndercurrent ? '#243044' : '#9aabbc'}
+      />
       {/* 1. Textured Main Arena Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[groundW, groundD, 24, 24]} />
@@ -179,7 +203,7 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
             <boxGeometry args={wall.size} />
             <meshStandardMaterial
               map={wallTexture || undefined}
-              color={wallTexture ? '#ffffff' : wallBaseColor}
+              color={wallBaseColor}
               roughness={0.75}
               metalness={0.1}
             />
@@ -215,9 +239,9 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
           ))}
           {/* Distant Alpine Mountain Peaks */}
           {[-90, -35, 30, 95].map((x, i) => (
-            <mesh key={`peak_${i}`} position={[x, 22, -groundD / 2 - 18]}>
-              <coneGeometry args={[24, 42, 4]} />
-              <meshStandardMaterial color="#334155" roughness={0.9} />
+            <mesh key={`peak_${i}`} position={[x, 6, -groundD / 2 - 8]}>
+              <coneGeometry args={[26, 34, 8]} />
+              <meshStandardMaterial color={i % 2 ? '#3f4c5c' : '#2c3848'} roughness={0.95} />
             </mesh>
           ))}
         </group>
@@ -353,8 +377,24 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
             </mesh>
             <mesh position={[0, -obs.sizeY / 2 + 0.14, 0]}>
               <boxGeometry args={[obs.sizeX + 0.14, 0.28, obs.sizeZ + 0.14]} />
-              <meshStandardMaterial color="#334155" roughness={0.8} />
+              <meshStandardMaterial color="#1e293b" roughness={0.85} />
             </mesh>
+            {obs.sizeY > 3.5 && (
+              <>
+                {[1, -1].map((side) => (
+                  <group key={side}>
+                    <mesh position={[0, obs.sizeY * 0.12, side * (obs.sizeZ / 2 + 0.03)]}>
+                      <boxGeometry args={[Math.max(0.4, obs.sizeX * 0.55), 0.22, 0.04]} />
+                      <meshStandardMaterial color="#0b1220" emissive={trim} emissiveIntensity={0.55} roughness={0.25} metalness={0.35} />
+                    </mesh>
+                    <mesh position={[0, -obs.sizeY * 0.16, side * (obs.sizeZ / 2 + 0.03)]}>
+                      <boxGeometry args={[Math.max(0.4, obs.sizeX * 0.55), 0.12, 0.04]} />
+                      <meshStandardMaterial color="#0b1220" emissive={trim} emissiveIntensity={0.25} roughness={0.35} />
+                    </mesh>
+                  </group>
+                ))}
+              </>
+            )}
           </group>
         );
       })}

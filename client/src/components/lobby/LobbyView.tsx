@@ -9,6 +9,7 @@ import { GameModeId, GAME_MODE_REGISTRY } from '../../../../shared/src/gameModes
 import { MapId, MAP_REGISTRY } from '../../../../shared/src/maps';
 import { CharacterId, CHARACTER_REGISTRY } from '../../../../shared/src/characters';
 import { Users, Copy, Check, Play, ShieldAlert, ArrowLeft, Send, Zap, Shield } from 'lucide-react';
+import { OperatorStage } from './OperatorStage';
 
 interface LobbyViewProps {
   onLeave: () => void;
@@ -208,6 +209,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
             <h3 className="text-xs font-extrabold uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
               <Zap size={14} /> SELECT YOUR TACTICAL OPERATOR
             </h3>
+            <OperatorStage />
 
             <div className="grid grid-cols-3 gap-2">
               {Object.values(CHARACTER_REGISTRY).map((c) => {

@@ -135,12 +135,16 @@ export const GameCanvas: React.FC = () => {
       <Canvas
         data-testid="game-canvas"
         shadows
-        camera={{ position: [0, 1.45, 0], fov, near: 0.1, far: 420 }}
+        camera={{ position: [0, 1.45, 0], fov, near: 0.08, far: 480 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.08;
+        }}
       >
         {/* Sky & Fog matching map definition */}
         <color attach="background" args={[mapDef.skyColor]} />
-        <fog attach="fog" args={[mapDef.fogColor, mapDef.fogNear, mapDef.fogFar]} />
+        <fog attach="fog" args={[mapDef.fogColor, 48, 260]} />
 
         {/* Global 3-Point & Hemisphere Lighting (Visible Architectural & Character Readability) */}
         <hemisphereLight args={[mapDef.ambientLightColor, mapDef.groundColor, 1.4]} />

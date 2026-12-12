@@ -126,6 +126,19 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
 
     const onKeyDown = (e: KeyboardEvent) => {
       keysRef.current[e.code] = true;
+      const binds = useGameStore.getState().keybinds;
+
+      if (e.code === 'Escape') {
+        const store = useGameStore.getState();
+        if (store.isBuyMenuOpen) return;
+        e.preventDefault();
+        const next = !store.isPaused;
+        store.setIsPaused(next);
+        if (next && document.pointerLockElement) document.exitPointerLock();
+        return;
+      }
+
+      if (useGameStore.getState().isPaused) return;
 
       // Scoreboard
       if (e.code === 'Tab') {
@@ -134,7 +147,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       }
 
       // Reload
-      if (e.code === 'KeyR') {
+      if (e.code === binds.reload) {
         colyseusManager.sendReload();
       }
 
@@ -150,7 +163,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       }
 
       // Tactical Ability Activation (Key E)
-      if (e.code === 'KeyE') {
+      if (e.code === binds.ability) {
         const store = useGameStore.getState();
         if (!store.isDead && store.abilityCooldownSeconds <= 0 && store.roundPhase !== 'buy_phase') {
           const dir = new THREE.Vector3();
@@ -163,18 +176,18 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       }
 
       // Crouch Key
-      if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+      if (e.code === binds.crouch || e.code === 'ControlLeft' || e.code === 'ControlRight') {
         isCrouchingRef.current = true;
       }
 
       // Weapon switching: 1 (Primary), 2 (Secondary), Q (Quick Toggle)
-      if (e.code === 'Digit1') {
+      if (e.code === binds.primary) {
         const store = useGameStore.getState();
         store.setActiveGrenade(null);
         if (store.primaryWeapon && store.currentWeapon !== store.primaryWeapon) {
           colyseusManager.sendSwitchWeapon(store.primaryWeapon as WeaponId);
         }
-      } else if (e.code === 'Digit2') {
+      } else if (e.code === binds.secondary) {
         const store = useGameStore.getState();
         store.setActiveGrenade(null);
         const secondary = store.secondaryWeapon || WeaponId.SIDEARM;
@@ -190,16 +203,16 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
           const nextWeapon = store.currentWeapon === primary ? secondary : primary;
           colyseusManager.sendSwitchWeapon(nextWeapon as WeaponId);
         }
-      } else if (e.code === 'Digit3') {
+      } else if (e.code === binds.frag) {
         const store = useGameStore.getState();
         if (store.fragGrenades > 0) store.setActiveGrenade('frag');
-      } else if (e.code === 'Digit4') {
+      } else if (e.code === binds.flash) {
         const store = useGameStore.getState();
         if (store.flashGrenades > 0) store.setActiveGrenade('flash');
-      } else if (e.code === 'Digit5') {
+      } else if (e.code === binds.smoke) {
         const store = useGameStore.getState();
         if (store.smokeGrenades > 0) store.setActiveGrenade('smoke');
-      } else if (e.code === 'KeyF') {
+      } else if (e.code === binds.bomb) {
         colyseusManager.sendBombInteract(true);
       } else if (e.code === 'KeyG') {
         const store = useGameStore.getState();
@@ -228,10 +241,11 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
         setShowScoreboard(false);
       }
 
-      if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+      const binds = useGameStore.getState().keybinds;
+      if (e.code === binds.crouch || e.code === 'ControlLeft' || e.code === 'ControlRight') {
         isCrouchingRef.current = false;
       }
-      if (e.code === 'KeyF') {
+      if (e.code === binds.bomb) {
         colyseusManager.sendBombInteract(false);
       }
     };
@@ -241,7 +255,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     canvas.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('wheel', onWheel, { passive: true });
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp);
 
     return () => {
@@ -250,7 +264,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       canvas.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [gl, isDead, isBuyMenuOpen, mouseSensitivity, setShowScoreboard, setIsBuyMenuOpen, camera]);
@@ -296,16 +310,20 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     }
 
     const keys = keysRef.current;
+    const binds = useGameStore.getState().keybinds;
+    const paused = useGameStore.getState().isPaused;
     let forward = 0;
     let strafe = 0;
 
-    if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
-    if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
+    if (!paused) {
+      if (keys[binds.forward] || keys['ArrowUp']) forward += 1;
+      if (keys[binds.back] || keys['ArrowDown']) forward -= 1;
+      if (keys[binds.left] || keys['ArrowLeft']) strafe -= 1;
+      if (keys[binds.right] || keys['ArrowRight']) strafe += 1;
+    }
 
-    const sprint = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
-    const jump = Boolean(keys['Space']);
+    const sprint = !paused && Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+    const jump = !paused && Boolean(keys[binds.jump]);
     const crouch = isCrouchingRef.current;
 
     // Send input packet to authoritative server
@@ -371,7 +389,8 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       roundPhase !== 'buy_phase' &&
       !isReloading &&
       ammo > 0 &&
-      !isBuyMenuOpen;
+      !isBuyMenuOpen &&
+      !useGameStore.getState().isPaused;
 
     if (canFire) {
       if (now - lastShotTimeRef.current >= fireIntervalMs) {
