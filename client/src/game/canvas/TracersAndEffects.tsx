@@ -98,8 +98,8 @@ export const TracersAndEffects: React.FC<TracersAndEffectsProps> = ({ tracers, i
       while (grenadesGroupRef.current.children.length < activeGrenades.length) {
         const grp = new THREE.Group();
         const body = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.09, 0.09, 0.22, 10),
-          new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4 })
+          new THREE.SphereGeometry(0.11, 10, 8),
+          new THREE.MeshStandardMaterial({ color: '#3f3f46', roughness: 0.55, metalness: 0.35 })
         );
         const band = new THREE.Mesh(
           new THREE.CylinderGeometry(0.095, 0.095, 0.06, 10),
@@ -177,11 +177,11 @@ export const TracersAndEffects: React.FC<TracersAndEffectsProps> = ({ tracers, i
           const puff = new THREE.Mesh(
             new THREE.SphereGeometry(pr, 14, 12),
             new THREE.MeshStandardMaterial({
-              color: '#94a3b8',
-              roughness: 0.95,
+              color: '#cbd5e1',
+              roughness: 1,
               transparent: true,
-              opacity: 0.94,
-              depthWrite: true,
+              opacity: 0.28,
+              depthWrite: false,
             })
           );
           puff.position.set(px, py, pz);

@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { WeaponId, WEAPON_REGISTRY } from '../../../../shared/src/weapons';
+import { OperatorModel } from '../assets/OperatorModel';
 import { CharacterId, CHARACTER_REGISTRY } from '../../../../shared/src/characters';
 
 interface RemotePlayerProps {
@@ -239,7 +240,8 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       )}
 
       {/* Main Skeletal Structure */}
-      <group ref={torsoRef} position={[0, 0.92, 0]}>
+      <OperatorModel characterId={characterId} weaponId={weaponId} isCrouching={isCrouching} isDead={isDead} />
+      <group ref={torsoRef} visible={false} position={[0, 0.92, 0]}>
         {/* Primary Jacket / Armor Torso */}
         <mesh castShadow receiveShadow position={[0, 0, 0]}>
           <boxGeometry args={[isMason ? 0.58 : 0.5, 0.68, isMason ? 0.34 : 0.3]} />
@@ -346,8 +348,20 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
 
         <group ref={headRef} position={[0, 0.56, 0]}>
           <mesh castShadow position={[0, 0, 0]}>
-            <sphereGeometry args={[0.145, 14, 12]} />
+            <sphereGeometry args={[0.145, 16, 14]} />
             <meshStandardMaterial color={isCipher || isShade ? '#1c1917' : '#c4a484'} roughness={0.62} />
+          </mesh>
+          <mesh position={[-0.045, 0.02, 0.12]}>
+            <sphereGeometry args={[0.018, 8, 8]} />
+            <meshStandardMaterial color="#0c0a09" roughness={0.3} />
+          </mesh>
+          <mesh position={[0.045, 0.02, 0.12]}>
+            <sphereGeometry args={[0.018, 8, 8]} />
+            <meshStandardMaterial color="#0c0a09" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, -0.02, 0.13]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.012, 0.016, 0.04, 6]} />
+            <meshStandardMaterial color={isCipher || isShade ? '#44403c' : '#a16207'} roughness={0.6} />
           </mesh>
 
           {isShade ? (
@@ -463,7 +477,7 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       </group>
 
       {/* Left Leg */}
-      <group ref={leftLegRef} position={[-0.15, 0.42, 0]}>
+      <group ref={leftLegRef} visible={false} position={[-0.15, 0.42, 0]}>
         <mesh position={[0, -0.12, 0]} castShadow>
           <boxGeometry args={[0.16, 0.32, 0.17]} />
           <meshStandardMaterial color={isVitalis ? charDef.armorColor : charDef.secondaryColor} roughness={0.75} />
@@ -485,7 +499,7 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       </group>
 
       {/* Right Leg */}
-      <group ref={rightLegRef} position={[0.15, 0.42, 0]}>
+      <group ref={rightLegRef} visible={false} position={[0.15, 0.42, 0]}>
         <mesh position={[0, -0.12, 0]} castShadow>
           <boxGeometry args={[0.16, 0.32, 0.17]} />
           <meshStandardMaterial color={isVitalis ? charDef.armorColor : charDef.secondaryColor} roughness={0.75} />

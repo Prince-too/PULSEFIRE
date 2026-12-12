@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { MapId, MAP_REGISTRY } from '../../../../shared/src/maps';
+import { Structure } from './Structure';
 
 interface ArenaMapProps {
   mapId: MapId;
@@ -135,7 +136,7 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
   const isUndercurrent = mapId === MapId.UNDERCURRENT;
 
   const floorTexture = useMemo(() => {
-    if (isDeadlock) return createProceduralSurfaceTexture('#556375', '#3e4a59', '#64748b', 22);
+    if (isDeadlock) return createProceduralSurfaceTexture('#3a4553', '#cbd5e1', '#64748b', 12);
     if (isMonsoon) return createProceduralSurfaceTexture('#445c6b', '#2f4552', '#5b788a', 22);
     if (isDustline) return createProceduralSurfaceTexture('#c2925e', '#a17342', '#d4a774', 24);
     return createProceduralSurfaceTexture('#3f4c5e', '#283342', '#526175', 22);
@@ -358,46 +359,24 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
       )}
 
       {/* 5. Static Obstacles & Tactical Cover (Textured + Grounded) */}
-      {mapDef.obstacles.map((obs, idx) => {
-        const trim = obs.accentColor || accentPrimary;
-        return (
-          <group key={`obs_${idx}`} position={[obs.x, obs.y, obs.z]}>
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[obs.sizeX, obs.sizeY, obs.sizeZ]} />
-              <meshStandardMaterial
-                map={wallTexture || undefined}
-                color={obs.color}
-                metalness={isUndercurrent ? 0.25 : 0.1}
-                roughness={isDustline ? 0.85 : 0.6}
-              />
-            </mesh>
-            <mesh position={[0, obs.sizeY / 2 + 0.03, 0]}>
-              <boxGeometry args={[obs.sizeX + 0.06, 0.07, obs.sizeZ + 0.06]} />
-              <meshBasicMaterial color={trim} />
-            </mesh>
-            <mesh position={[0, -obs.sizeY / 2 + 0.14, 0]}>
-              <boxGeometry args={[obs.sizeX + 0.14, 0.28, obs.sizeZ + 0.14]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.85} />
-            </mesh>
-            {obs.sizeY > 3.5 && (
-              <>
-                {[1, -1].map((side) => (
-                  <group key={side}>
-                    <mesh position={[0, obs.sizeY * 0.12, side * (obs.sizeZ / 2 + 0.03)]}>
-                      <boxGeometry args={[Math.max(0.4, obs.sizeX * 0.55), 0.22, 0.04]} />
-                      <meshStandardMaterial color="#0b1220" emissive={trim} emissiveIntensity={0.55} roughness={0.25} metalness={0.35} />
-                    </mesh>
-                    <mesh position={[0, -obs.sizeY * 0.16, side * (obs.sizeZ / 2 + 0.03)]}>
-                      <boxGeometry args={[Math.max(0.4, obs.sizeX * 0.55), 0.12, 0.04]} />
-                      <meshStandardMaterial color="#0b1220" emissive={trim} emissiveIntensity={0.25} roughness={0.35} />
-                    </mesh>
-                  </group>
-                ))}
-              </>
-            )}
-          </group>
-        );
-      })}
+      {[-1, 1].map((side) => (
+        <mesh key={`lane-${side}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, side * groundD * 0.22]}>
+          <planeGeometry args={[0.28, groundD * 0.28]} />
+          <meshStandardMaterial color="#eab308" roughness={0.8} />
+        </mesh>
+      ))}
+      {[-4.2, 4.2].map((x) => (
+        <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.025, 0]}>
+          <planeGeometry args={[0.18, groundD * 0.8]} />
+          <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
+        </mesh>
+      ))}
+
+      {mapDef.obstacles.map((obs, idx) => (
+        <group key={`obs_${idx}`} position={[obs.x, obs.y, obs.z]}>
+          <Structure obs={obs} trim={obs.accentColor || accentPrimary} />
+        </group>
+      ))}
 
       {/* 6. Kinetic Jump Pads */}
       <group ref={jumpPadsRef}>

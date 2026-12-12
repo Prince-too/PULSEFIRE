@@ -40,7 +40,7 @@ export const OperatorStage: React.FC = () => {
 
   return (
     <div className="relative h-72 overflow-hidden border border-slate-800 bg-[#0b0d12]">
-      <Canvas camera={{ position: [1.8, 1.35, 2.4], fov: 32 }}>
+      <Canvas camera={{ position: [1.5, 1.25, -2.6], fov: 32 }}>
         <color attach="background" args={['#0b0d12']} />
         <ambientLight intensity={0.7} />
         <directionalLight position={[3, 5, 2]} intensity={1.6} />

@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from '../../store/useGameStore';
+import { GltfCharge } from '../assets/GltfWeapon';
 
 export const BombCharge: React.FC = () => {
   const status = useGameStore((s) => s.bombStatus);
@@ -26,7 +27,8 @@ export const BombCharge: React.FC = () => {
 
   return (
     <group position={[x, armed || status === 'defused' ? 0.22 : 0.18, z]}>
-      <mesh castShadow>
+      <GltfCharge />
+      <mesh visible={false} castShadow>
         <boxGeometry args={[0.46, 0.28, 0.34]} />
         <meshStandardMaterial color="#1c1917" metalness={0.45} roughness={0.4} />
       </mesh>
