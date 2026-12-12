@@ -214,47 +214,61 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       {/* ========================================================= */}
       {weaponId === WeaponId.SIDEARM && (
         <group>
-          {/* Crisp White/Silver Upper Slide */}
-          <mesh position={[0, 0.045, -0.06]}>
-            <boxGeometry args={[0.054, 0.055, 0.27]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.45} roughness={0.3} />
+          <mesh position={[0, 0.046, -0.05]} castShadow>
+            <boxGeometry args={[0.032, 0.034, 0.21]} />
+            <meshStandardMaterial color="#52525b" metalness={0.82} roughness={0.28} />
           </mesh>
-          {/* Gunmetal Lower Frame */}
-          <mesh position={[0, 0, -0.04]}>
-            <boxGeometry args={[0.048, 0.048, 0.23]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.35} />
+          {[0.03, 0.042, 0.054].map((z) => (
+            <mesh key={z} position={[0.017, 0.046, z]}>
+              <boxGeometry args={[0.002, 0.02, 0.006]} />
+              <meshStandardMaterial color="#27272a" metalness={0.4} roughness={0.6} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.024, -0.01]}>
+            <boxGeometry args={[0.03, 0.022, 0.16]} />
+            <meshStandardMaterial color="#18181b" metalness={0.55} roughness={0.45} />
           </mesh>
-          {/* Glowing Cyan Side Energy Strips */}
-          <mesh position={[-0.028, 0.045, -0.08]}>
-            <boxGeometry args={[0.004, 0.012, 0.16]} />
-            <meshBasicMaterial color="#38bdf8" />
+          <mesh position={[0, 0.034, -0.155]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.007, 0.008, 0.07, 12]} />
+            <meshStandardMaterial color="#09090b" metalness={0.9} roughness={0.2} />
           </mesh>
-          <mesh position={[0.028, 0.045, -0.08]}>
-            <boxGeometry args={[0.004, 0.012, 0.16]} />
-            <meshBasicMaterial color="#38bdf8" />
+          <mesh position={[0, 0.034, -0.188]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.011, 0.009, 0.018, 12]} />
+            <meshStandardMaterial color="#3f3f46" metalness={0.85} roughness={0.25} />
           </mesh>
-          {/* Glowing Front & Rear Tritium Sights */}
-          <mesh position={[0, 0.078, -0.18]}>
-            <boxGeometry args={[0.008, 0.012, 0.015]} />
-            <meshBasicMaterial color="#00f0ff" />
+          <mesh position={[0, 0.01, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.016, 0.0035, 6, 12, Math.PI]} />
+            <meshStandardMaterial color="#27272a" metalness={0.7} roughness={0.35} />
           </mesh>
-          <mesh position={[-0.016, 0.078, 0.06]}>
-            <boxGeometry args={[0.006, 0.012, 0.015]} />
-            <meshBasicMaterial color="#00f0ff" />
+          <mesh position={[0, 0.012, 0.028]}>
+            <boxGeometry args={[0.004, 0.016, 0.006]} />
+            <meshStandardMaterial color="#0a0a0a" />
           </mesh>
-          <mesh position={[0.016, 0.078, 0.06]}>
-            <boxGeometry args={[0.006, 0.012, 0.015]} />
-            <meshBasicMaterial color="#00f0ff" />
+          <mesh position={[0, -0.028, 0.048]} rotation={[-0.28, 0, 0]} castShadow>
+            <boxGeometry args={[0.03, 0.095, 0.04]} />
+            <meshStandardMaterial color="#1c1917" roughness={0.82} />
           </mesh>
-          {/* Barrel Tip */}
-          <mesh position={[0, 0.04, -0.21]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.013, 0.013, 0.045, 10]} />
-            <meshStandardMaterial color="#09090b" metalness={0.9} />
+          {[-0.04, -0.02, 0, 0.02].map((y) => (
+            <mesh key={y} position={[0.016, y - 0.02, 0.055]} rotation={[-0.28, 0, 0]}>
+              <boxGeometry args={[0.002, 0.008, 0.028]} />
+              <meshStandardMaterial color="#44403c" roughness={0.7} />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.07, 0.055]} rotation={[-0.28, 0, 0]}>
+            <boxGeometry args={[0.026, 0.028, 0.032]} />
+            <meshStandardMaterial color="#0c0a09" metalness={0.3} roughness={0.5} />
           </mesh>
-          {/* Textured Grip */}
-          <mesh position={[0, -0.075, 0.02]} rotation={[-0.3, 0, 0]}>
-            <boxGeometry args={[0.044, 0.135, 0.065]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.85} />
+          <mesh position={[0, 0.066, -0.145]}>
+            <boxGeometry args={[0.006, 0.012, 0.01]} />
+            <meshStandardMaterial color="#e4e4e7" emissive="#22d3ee" emissiveIntensity={0.8} />
+          </mesh>
+          <mesh position={[-0.01, 0.066, 0.045]}>
+            <boxGeometry args={[0.004, 0.012, 0.008]} />
+            <meshStandardMaterial color="#e4e4e7" emissive="#22d3ee" emissiveIntensity={0.55} />
+          </mesh>
+          <mesh position={[0.01, 0.066, 0.045]}>
+            <boxGeometry args={[0.004, 0.012, 0.008]} />
+            <meshStandardMaterial color="#e4e4e7" emissive="#22d3ee" emissiveIntensity={0.55} />
           </mesh>
         </group>
       )}
