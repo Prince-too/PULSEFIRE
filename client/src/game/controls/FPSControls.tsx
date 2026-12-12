@@ -42,6 +42,9 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
   const recoilPitchKickRef = useRef(0);
   const recoilYawKickRef = useRef(0);
   const [isFiringVisual, setIsFiringVisual] = useState(false);
+  const [isAimingVisual, setIsAimingVisual] = useState(false);
+  const [isInspecting, setIsInspecting] = useState(false);
+  const isAimingRef = useRef(false);
 
   // Locomotion & bobbing
   const bobTimerRef = useRef(0);
@@ -78,6 +81,11 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
         canvas.requestPointerLock();
         return;
       }
+      if (e.button === 2) {
+        isAimingRef.current = true;
+        setIsAimingVisual(true);
+        return;
+      }
       if (e.button === 0) {
         if (isDead) {
           // Click cycles through spectator targets
@@ -104,7 +112,12 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       if (e.button === 0) {
         isFiringRef.current = false;
       }
+      if (e.button === 2) {
+        isAimingRef.current = false;
+        setIsAimingVisual(false);
+      }
     };
+    const onContext = (e: Event) => e.preventDefault();
 
     const onWheel = (e: WheelEvent) => {
       if (isBuyMenuOpen || isDead) return;
@@ -139,6 +152,11 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       }
 
       if (useGameStore.getState().isPaused) return;
+
+      if (e.code === 'KeyV') {
+        setIsInspecting(true);
+        window.setTimeout(() => setIsInspecting(false), 1400);
+      }
 
       // Scoreboard
       if (e.code === 'Tab') {
@@ -253,6 +271,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     document.addEventListener('pointerlockchange', onPointerLockChange);
     window.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mousedown', onMouseDown);
+    canvas.addEventListener('contextmenu', onContext);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('keydown', onKeyDown, true);
@@ -262,6 +281,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
       document.removeEventListener('pointerlockchange', onPointerLockChange);
       window.removeEventListener('mousemove', onMouseMove);
       canvas.removeEventListener('mousedown', onMouseDown);
+      canvas.removeEventListener('contextmenu', onContext);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown, true);
@@ -369,6 +389,11 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
     euler.x = pitchRef.current + recoilPitchKickRef.current;
     euler.y = yawRef.current + recoilYawKickRef.current;
     camera.quaternion.setFromEuler(euler);
+    const baseFov = useGameStore.getState().fov;
+    const aimFov = isAimingRef.current ? baseFov * 0.72 : baseFov;
+    const persp = camera as THREE.PerspectiveCamera;
+    persp.fov = THREE.MathUtils.lerp(persp.fov, aimFov, Math.min(1, delta * 12));
+    persp.updateProjectionMatrix();
 
     // Apply camera position
     camera.position.set(
@@ -449,6 +474,8 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
           activeGrenade={activeGrenade}
           isFiring={isFiringVisual}
           isReloading={isReloading}
+          isAiming={isAimingVisual}
+          isInspecting={isInspecting}
           recoilOffset={recoilOffsetRef}
         />
       </primitive>

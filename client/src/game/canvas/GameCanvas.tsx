@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from '../../store/useGameStore';
@@ -144,7 +144,7 @@ export const GameCanvas: React.FC = () => {
       >
         {/* Sky & Fog matching map definition */}
         <color attach="background" args={[mapDef.skyColor]} />
-        <fog attach="fog" args={[mapDef.fogColor, 48, 260]} />
+        <fog attach="fog" args={[mapDef.fogColor, 70, 320]} />
 
         {/* Global 3-Point & Hemisphere Lighting (Visible Architectural & Character Readability) */}
         <hemisphereLight args={[mapDef.ambientLightColor, mapDef.groundColor, 1.4]} />
@@ -164,7 +164,9 @@ export const GameCanvas: React.FC = () => {
           shadow-camera-bottom={-90}
         />
         <directionalLight position={[-35, 30, -30]} intensity={0.9} color="#cbd5e1" />
+        <directionalLight position={[10, 18, 90]} intensity={1.35} color="#f8fafc" />
 
+        <Suspense fallback={null}>
         {/* 3D Tactical Map */}
         <ArenaMap mapId={mapId} />
 
@@ -199,6 +201,7 @@ export const GameCanvas: React.FC = () => {
         {/* Tracers, Projectiles & Tactical Entities */}
         <TracersAndEffects tracers={tracers} impactMarks={impactMarks} />
         <BombCharge />
+        </Suspense>
       </Canvas>
 
       {/* Screen Vignette Overlay */}
