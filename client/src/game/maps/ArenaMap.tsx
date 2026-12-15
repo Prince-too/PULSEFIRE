@@ -195,14 +195,14 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
       {/* Broken perimeter of separate building modules, with sky between them. */}
       {[-1, 1].flatMap((side) => {
         const blocks = [];
-        for (let x = -groundW / 2 + 8; x < groundW / 2 - 6; x += 9) {
+        for (let x = -groundW / 2 + 16; x < groundW / 2 - 14; x += 14) {
           blocks.push(
-            <StreetModule key={`px-${side}-${x}`} position={[x, 2.1, side * (groundD / 2 - 2)]} rotation={[0, side > 0 ? Math.PI : 0, 0]} />
+            <StreetModule key={`px-${side}-${x}`} position={[x, 0, side * (groundD / 2 - 3.2)]} rotation={[0, side > 0 ? Math.PI : 0, 0]} />
           );
         }
-        for (let z = -groundD / 2 + 8; z < groundD / 2 - 6; z += 9) {
+        for (let z = -groundD / 2 + 16; z < groundD / 2 - 14; z += 14) {
           blocks.push(
-            <StreetModule key={`pz-${side}-${z}`} position={[side * (groundW / 2 - 2), 2.1, z]} rotation={[0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0]} />
+            <StreetModule key={`pz-${side}-${z}`} position={[side * (groundW / 2 - 3.2), 0, z]} rotation={[0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0]} />
           );
         }
         return blocks;

@@ -4,11 +4,16 @@ import React, { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { MapObstacle } from '../../../../shared/src/maps';
 
-useGLTF.preload('/models/facade.glb');
+useGLTF.preload('/models/bay.glb');
+useGLTF.preload('/models/door.glb');
+useGLTF.preload('/models/block.glb');
 useGLTF.preload('/models/crate.glb');
 useGLTF.preload('/models/container.glb');
 useGLTF.preload('/models/barrier.glb');
 useGLTF.preload('/models/radome.glb');
+
+const BAY_W = 4;
+const BAY_H = 3.05;
 
 const Piece: React.FC<{ url: string; position?: [number, number, number]; rotation?: [number, number, number]; scale?: [number, number, number] }> = ({
   url,
@@ -22,10 +27,33 @@ const Piece: React.FC<{ url: string; position?: [number, number, number]; rotati
 };
 
 export const StreetModule: React.FC<{ position: [number, number, number]; rotation?: [number, number, number] }> = ({ position, rotation = [0, 0, 0] }) => (
-  <Piece url="/models/facade.glb" position={position} rotation={rotation} scale={[1, 1.35, 1]} />
+  <Piece url="/models/block.glb" position={position} rotation={rotation} />
 );
 
-export const Structure: React.FC<{ obs: MapObstacle; trim: string }> = ({ obs }) => {
+const BayFace: React.FC<{ along: number; height: number; depth: number; axis: 'x' | 'z' }> = ({ along, height, depth, axis }) => {
+  const cols = Math.max(1, Math.floor(along / BAY_W));
+  const rows = Math.max(1, Math.floor(height / BAY_H));
+  const tiles = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const offset = -((cols - 1) * BAY_W) / 2 + col * BAY_W;
+      const y = -height / 2 + BAY_H / 2 + row * BAY_H;
+      const door = row === 0 && col === Math.floor(cols / 2) && along > 8;
+      for (const side of [1, -1]) {
+        const position: [number, number, number] = axis === 'z' ? [offset, y, side * depth / 2] : [side * depth / 2, y, offset];
+        const rotation: [number, number, number] = axis === 'z'
+          ? [0, side > 0 ? 0 : Math.PI, 0]
+          : [0, side > 0 ? Math.PI / 2 : -Math.PI / 2, 0];
+        tiles.push(
+          <Piece key={`${axis}-${side}-${row}-${col}`} url={door ? '/models/door.glb' : '/models/bay.glb'} position={position} rotation={rotation} />
+        );
+      }
+    }
+  }
+  return <group>{tiles}</group>;
+};
+
+export const Structure: React.FC<{ obs: MapObstacle; trim: string }> = ({ obs, trim }) => {
   const w = obs.sizeX;
   const h = obs.sizeY;
   const d = obs.sizeZ;
@@ -46,37 +74,27 @@ export const Structure: React.FC<{ obs: MapObstacle; trim: string }> = ({ obs })
     return <Piece url={name.includes('crate') || name.includes('box') ? '/models/crate.glb' : '/models/barrier.glb'} position={[0, bottom, 0]} scale={[w / 2.2, d / 0.9, h / 0.9]} />;
   }
 
+  const room = Math.min(w, d) > 5;
   return (
     <group>
-      <mesh position={[0, bottom + 0.08, 0]} receiveShadow>
-        <boxGeometry args={[w + 0.2, 0.16, d + 0.2]} />
-        <meshStandardMaterial color="#2a313c" roughness={0.9} />
+      <mesh position={[0, bottom + 0.06, 0]} receiveShadow>
+        <boxGeometry args={[w * 0.92, 0.1, d * 0.92]} />
+        <meshStandardMaterial color="#2c333d" roughness={0.9} />
       </mesh>
-      <FacadeRun width={w} height={h} depth={d} axis="z" />
-      {w > 5 && <FacadeRun width={d} height={h} depth={w} axis="x" />}
+      {room && (
+        <group>
+          <mesh position={[0, bottom + 1.6, 0]}>
+            <boxGeometry args={[0.18, 3.1, 0.18]} />
+            <meshStandardMaterial color="#3a424e" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, h / 2 - 0.35, 0]}>
+            <boxGeometry args={[Math.min(w * 0.7, 8), 0.06, 0.12]} />
+            <meshStandardMaterial color={trim} emissive={trim} emissiveIntensity={0.35} />
+          </mesh>
+        </group>
+      )}
+      <BayFace along={w} height={h} depth={d} axis="z" />
+      {d > 3 && <BayFace along={d} height={h} depth={w} axis="x" />}
     </group>
   );
-};
-
-const FacadeRun: React.FC<{ width: number; height: number; depth: number; axis: 'x' | 'z' }> = ({ width, height, depth, axis }) => {
-  const count = Math.max(1, Math.round(width / 4));
-  const span = width / count;
-  const rows = height > 4.8 ? 2 : 1;
-  const rowH = height / rows;
-  const tiles = [];
-  for (let row = 0; row < rows; row++) {
-    for (let i = 0; i < count; i++) {
-      const along = -width / 2 + span * (i + 0.5);
-      const y = -height / 2 + rowH * (row + 0.5);
-      const scale: [number, number, number] = [span / 4, rowH / 3, 1];
-      for (const side of [1, -1]) {
-        const position: [number, number, number] = axis === 'z' ? [along, y, side * depth / 2] : [side * depth / 2, y, along];
-        const rotation: [number, number, number] = axis === 'z' ? [0, side > 0 ? 0 : Math.PI, 0] : [0, side > 0 ? Math.PI / 2 : -Math.PI / 2, 0];
-        tiles.push(
-          <Piece key={`${axis}-${side}-${row}-${i}`} url="/models/facade.glb" position={position} rotation={rotation} scale={scale} />
-        );
-      }
-    }
-  }
-  return <group>{tiles}</group>;
 };
