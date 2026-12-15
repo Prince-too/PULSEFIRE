@@ -1,4 +1,5 @@
 import { MapDef, MapObstacle, MAP_REGISTRY, MapId } from '../../../shared/src/maps';
+import { solidObstacles } from '../../../shared/src/solids';
 import { PlayerState } from '../schema/PlayerState';
 import { BarrierState } from '../schema/TacticalEntityState';
 
@@ -134,13 +135,16 @@ function rayIntersectPlayer(
 
 export class ServerPhysics {
   private mapDef: MapDef;
+  private solids: MapObstacle[];
 
   constructor(mapId: MapId) {
     this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
+    this.solids = solidObstacles(this.mapDef);
   }
 
   public setMap(mapId: MapId) {
     this.mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
+    this.solids = solidObstacles(this.mapDef);
   }
 
   // Check line of sight against static obstacles, floor, and dynamic deployable barriers
@@ -167,7 +171,7 @@ export class ServerPhysics {
     }
 
     // Static map obstacles
-    for (const obs of this.mapDef.obstacles) {
+    for (const obs of this.solids) {
       const min = {
         x: obs.x - obs.sizeX / 2,
         y: obs.y - obs.sizeY / 2,
@@ -294,7 +298,7 @@ export class ServerPhysics {
   public getGroundHeight(pos: { x: number; y: number; z: number }, radius = 0.35): number {
     let highestY = 0;
 
-    for (const obs of this.mapDef.obstacles) {
+    for (const obs of this.solids) {
       const halfX = obs.sizeX / 2 + radius;
       const halfZ = obs.sizeZ / 2 + radius;
       const topY = obs.y + obs.sizeY / 2;
@@ -321,30 +325,29 @@ export class ServerPhysics {
   ): { x: number; y: number; z: number } {
     const res = { x: pos.x, y: pos.y, z: pos.z };
 
-    // Static obstacles
-    for (const obs of this.mapDef.obstacles) {
-      const halfX = obs.sizeX / 2 + radius;
-      const halfZ = obs.sizeZ / 2 + radius;
-      const minY = obs.y - obs.sizeY / 2;
-      const maxY = obs.y + obs.sizeY / 2;
+    // Several passes so a push out of one wall cannot leave the player inside the next.
+    for (let pass = 0; pass < 4; pass++) {
+      for (const obs of this.solids) {
+        const halfX = obs.sizeX / 2 + radius;
+        const halfZ = obs.sizeZ / 2 + radius;
+        const minY = obs.y - obs.sizeY / 2;
+        const maxY = obs.y + obs.sizeY / 2;
 
-      // If player is standing on or above the top surface, don't push them horizontally!
-      if (pos.y >= maxY - 0.05) continue;
+        if (pos.y >= maxY - 0.05) continue;
+        if (pos.y + 1.8 <= minY + 0.05) continue;
 
-      // If player is entirely below this obstacle (e.g. catwalks, skyways), don't push horizontally
-      if (pos.y + 1.8 <= minY + 0.05) continue;
+        const dx = res.x - obs.x;
+        const dz = res.z - obs.z;
 
-      const dx = res.x - obs.x;
-      const dz = res.z - obs.z;
+        if (Math.abs(dx) < halfX && Math.abs(dz) < halfZ) {
+          const penX = halfX - Math.abs(dx);
+          const penZ = halfZ - Math.abs(dz);
 
-      if (Math.abs(dx) < halfX && Math.abs(dz) < halfZ) {
-        const penX = halfX - Math.abs(dx);
-        const penZ = halfZ - Math.abs(dz);
-
-        if (penX < penZ) {
-          res.x = obs.x + (dx >= 0 ? 1 : -1) * halfX;
-        } else {
-          res.z = obs.z + (dz >= 0 ? 1 : -1) * halfZ;
+          if (penX < penZ) {
+            res.x = obs.x + (dx >= 0 ? 1 : -1) * halfX;
+          } else {
+            res.z = obs.z + (dz >= 0 ? 1 : -1) * halfZ;
+          }
         }
       }
     }

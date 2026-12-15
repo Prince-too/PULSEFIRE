@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { MapId, MAP_REGISTRY } from '../../../../shared/src/maps';
+import { perimeterModules } from '../../../../shared/src/solids';
 import { Structure, StreetModule } from './Structure';
 
 interface ArenaMapProps {
@@ -193,20 +194,9 @@ export const ArenaMap: React.FC<ArenaMapProps> = ({ mapId }) => {
       ))}
 
       {/* Broken perimeter of separate building modules, with sky between them. */}
-      {[-1, 1].flatMap((side) => {
-        const blocks = [];
-        for (let x = -groundW / 2 + 16; x < groundW / 2 - 14; x += 14) {
-          blocks.push(
-            <StreetModule key={`px-${side}-${x}`} position={[x, 0, side * (groundD / 2 - 3.2)]} rotation={[0, side > 0 ? Math.PI : 0, 0]} />
-          );
-        }
-        for (let z = -groundD / 2 + 16; z < groundD / 2 - 14; z += 14) {
-          blocks.push(
-            <StreetModule key={`pz-${side}-${z}`} position={[side * (groundW / 2 - 3.2), 0, z]} rotation={[0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0]} />
-          );
-        }
-        return blocks;
-      })}
+      {perimeterModules(mapDef.groundSize).map((mod, i) => (
+        <StreetModule key={`perim-${i}`} position={[mod.x, 0, mod.z]} rotation={[0, mod.rotationY, 0]} />
+      ))}
 
       {/* ============================================================= */}
       {/* 4. MAP-SPECIFIC LANDMARKS & ARCHITECTURE                      */}
