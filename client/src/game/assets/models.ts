@@ -29,11 +29,13 @@ export function accessoryVisible(characterId: string, name: string) {
   const mason = characterId === 'engineer';
   const onyx = characterId === 'controller';
   const vector = characterId === 'scout';
-  if (name === 'acc_mask') return cipher || onyx;
+  if (name === 'acc_mask') return cipher;
   if (name === 'acc_hood' || name === 'acc_cape') return onyx;
   if (name === 'acc_plate') return mason;
   if (name === 'acc_collar') return cipher || vector;
-  if (name === 'acc_vest') return false;
-  if (name === 'acc_pack') return !cipher && !onyx;
+  if (name === 'acc_visor') return vector;
+  if (name === 'acc_medic') return characterId === 'medic';
+  if (name === 'acc_stripe') return characterId === 'mobility';
+  if (name === 'acc_pack') return mason || vector || characterId === 'medic' || characterId === 'mobility';
   return true;
 }

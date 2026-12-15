@@ -15,6 +15,7 @@ interface OperatorModelProps {
   weaponId: string;
   isCrouching?: boolean;
   isDead?: boolean;
+  isReloading?: boolean;
 }
 
 export const OperatorModel: React.FC<OperatorModelProps> = ({
@@ -22,6 +23,7 @@ export const OperatorModel: React.FC<OperatorModelProps> = ({
   weaponId,
   isCrouching = false,
   isDead = false,
+  isReloading = false,
 }) => {
   const gltf = useGLTF('/models/operator.glb');
   const gun = useGLTF(WEAPON_MODEL[weaponId] || WEAPON_MODEL.sidearm);
@@ -64,6 +66,16 @@ export const OperatorModel: React.FC<OperatorModelProps> = ({
     }
   }, [root, characterId, gun.scene]);
 
+  const started = useRef(false);
+  useEffect(() => {
+    const idle = actions.idle;
+    if (!idle || started.current) return;
+    started.current = true;
+    idle.reset().fadeIn(0.2).play();
+    idle.setLoop(THREE.LoopRepeat, Infinity);
+    clip.current = 'idle';
+  }, [actions]);
+
   useFrame((_, delta) => {
     const parent = ref.current?.parent;
     if (!parent) return;
@@ -71,7 +83,8 @@ export const OperatorModel: React.FC<OperatorModelProps> = ({
     const dist = world.distanceTo(prev.current);
     prev.current.copy(world);
     speed.current = THREE.MathUtils.lerp(speed.current, dist / Math.max(delta, 0.001), 0.35);
-    const next = isDead ? 'death' : isCrouching ? 'crouch' : speed.current > 6 ? 'run' : speed.current > 0.4 ? 'walk' : 'idle';
+    const airborne = parent.position.y > 0.28;
+    const next = isDead ? 'death' : isReloading ? 'reload' : isCrouching ? 'crouch' : airborne ? 'jump' : speed.current > 6 ? 'run' : speed.current > 0.4 ? 'walk' : 'idle';
     if (next === clip.current) return;
     const incoming = actions[next];
     const outgoing = actions[clip.current];

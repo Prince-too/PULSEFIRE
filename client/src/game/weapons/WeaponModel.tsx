@@ -199,34 +199,12 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       {/* Grenade lives on its own rig, forward of the palm, never inside the firearm volume */}
       <group ref={grenadeRigRef} visible={false}>
         {activeGrenade && <GltfGrenade kind={activeGrenade} />}
-        <mesh rotation={[0, 0, 0]}>
-          <cylinderGeometry args={[activeGrenade === 'frag' ? 0.048 : 0.04, activeGrenade === 'frag' ? 0.048 : 0.04, activeGrenade === 'frag' ? 0.09 : 0.12, 12]} />
-          <meshStandardMaterial color={activeGrenade === 'frag' ? '#1c1917' : '#64748b'} metalness={0.45} roughness={0.4} />
-        </mesh>
-        {activeGrenade === 'frag' && (
-          <mesh position={[0, 0.01, 0]}>
-            <cylinderGeometry args={[0.05, 0.05, 0.018, 12]} />
-            <meshStandardMaterial color="#b91c1c" roughness={0.55} />
-          </mesh>
-        )}
-        {activeGrenade !== 'frag' && (
-          <mesh position={[0, 0.0, 0]}>
-            <cylinderGeometry args={[0.042, 0.042, 0.045, 12]} />
-            <meshStandardMaterial color={activeGrenade === 'flash' ? '#f59e0b' : '#6d28d9'} roughness={0.45} />
-          </mesh>
-        )}
-        <mesh position={[0, 0.07, 0]} rotation={[0.4, 0, 0]}>
-          <boxGeometry args={[0.028, 0.05, 0.012]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.7} roughness={0.25} />
-        </mesh>
-        <mesh position={[0.03, 0.055, 0.01]} rotation={[0, 0, 0.6]}>
-          <torusGeometry args={[0.018, 0.004, 6, 10]} />
-          <meshStandardMaterial color="#cbd5e1" metalness={0.8} />
-        </mesh>
       </group>
 
       <group ref={gunRigRef}>
-      <GltfWeapon weaponId={weaponId} />
+      <group scale={1.65}>
+        <GltfWeapon weaponId={weaponId} />
+      </group>
       {/* ========================================================= */}
       {/* 1. APEX-9 SIDEARM                                         */}
       {/* ========================================================= */}

@@ -35,13 +35,13 @@ export const OperatorStage: React.FC = () => {
 
   return (
     <div className="relative h-72 overflow-hidden border border-slate-800 bg-[#0b0d12]">
-      <Canvas camera={{ position: [0.2, 1.2, -2.7], fov: 26 }}>
+      <Canvas camera={{ position: [0.55, 1.35, -2.35], fov: 28 }}>
         <color attach="background" args={['#0b0d12']} />
         <ambientLight intensity={1.1} />
         <directionalLight position={[0, 3, -4]} intensity={2.4} />
         <directionalLight position={[2, 4, 2]} intensity={0.8} color={char.accentColor} />
         <Turntable characterId={characterId} />
-        <OrbitControls target={[0, 1.05, 0]} enablePan={false} minDistance={1.7} maxDistance={4.2} />
+        <OrbitControls target={[0, 1.15, 0]} enablePan={false} minDistance={1.5} maxDistance={4.2} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
           <circleGeometry args={[1.3, 40]} />
           <meshStandardMaterial color="#111827" metalness={0.4} roughness={0.6} />

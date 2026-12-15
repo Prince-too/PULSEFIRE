@@ -109,8 +109,8 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
     const deathT = deathProgressRef.current;
 
     if (deathT > 0.01) {
-      rootRef.current.rotation.x = THREE.MathUtils.lerp(rootRef.current.rotation.x, -Math.PI / 2, deathT);
-      rootRef.current.position.y = THREE.MathUtils.lerp(rootRef.current.position.y, targetY + 0.16, deathT);
+      rootRef.current.rotation.x = THREE.MathUtils.lerp(rootRef.current.rotation.x, 0, Math.min(1, delta * 8));
+      rootRef.current.position.y = THREE.MathUtils.lerp(rootRef.current.position.y, targetY, Math.min(1, delta * 8));
       if (leftArmRef.current) leftArmRef.current.rotation.z = deathT * 0.7;
       if (rightArmRef.current) rightArmRef.current.rotation.z = -deathT * 0.7;
       return;
@@ -240,7 +240,7 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       )}
 
       {/* Main Skeletal Structure */}
-      <OperatorModel characterId={characterId} weaponId={weaponId} isCrouching={isCrouching} isDead={isDead} />
+      <OperatorModel characterId={characterId} weaponId={weaponId} isCrouching={isCrouching} isDead={isDead} isReloading={isReloading} />
       <group ref={torsoRef} visible={false} position={[0, 0.92, 0]}>
         {/* Primary Jacket / Armor Torso */}
         <mesh castShadow receiveShadow position={[0, 0, 0]}>
