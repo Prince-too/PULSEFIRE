@@ -79,7 +79,7 @@ export const BuyMenu: React.FC = () => {
   return (
     <div
       data-testid="buy-menu"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md select-none font-mono"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 select-none font-mono"
     >
       <div className="relative w-full max-w-4xl bg-arcade-darker border border-cyan-500/40 rounded-xl p-6 shadow-2xl flex flex-col gap-5 text-slate-100 neon-border-cyan">
         {/* Top Header: Credits & Phase Timer */}

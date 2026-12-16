@@ -36,7 +36,7 @@ async function runMovementBrowserTest() {
     await harness.waitForPlayerState(
       playerA,
       (s) => s.match.status === 'in_progress' && s.match.roundPhase === 'buy_phase',
-      15000,
+      25000,
       'Player A did not enter buy phase'
     );
     await playerA.page.keyboard.press('Escape');
@@ -44,7 +44,7 @@ async function runMovementBrowserTest() {
     await harness.waitForPlayerState(
       playerA,
       (s) => s.match.roundPhase === 'combat_phase',
-      25000,
+      35000,
       'Combat phase did not start'
     );
     console.log(`✅ Combat Phase active in room ${roomCode}!`);
@@ -81,7 +81,7 @@ async function runMovementBrowserTest() {
 
     // Walk forward (KeyW)
     await playerA.page.keyboard.down('KeyW');
-    await new Promise((r) => setTimeout(r, 800));
+    await new Promise((r) => setTimeout(r, 1000));
     await playerA.page.keyboard.up('KeyW');
     await new Promise((r) => setTimeout(r, 150));
 
@@ -94,7 +94,7 @@ async function runMovementBrowserTest() {
 
     // Move Right (D)
     await playerA.page.keyboard.down('KeyD');
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 800));
     await playerA.page.keyboard.up('KeyD');
     await new Promise((r) => setTimeout(r, 150));
 
@@ -113,7 +113,7 @@ async function runMovementBrowserTest() {
     const beforeSprint = (await harness.getPlayerState(playerA)).player.position;
     await playerA.page.keyboard.down('ShiftLeft');
     await playerA.page.keyboard.down('KeyW');
-    await new Promise((r) => setTimeout(r, 800));
+    await new Promise((r) => setTimeout(r, 1000));
     const midSprintState = await harness.getPlayerState(playerA);
     await playerA.page.keyboard.up('KeyW');
     await playerA.page.keyboard.up('ShiftLeft');

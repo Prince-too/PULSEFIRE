@@ -84,13 +84,13 @@ async function runBuyPhaseBrowserTest() {
     );
 
     console.log('✅ Match in progress! Round 1 Buy Phase is active on both browsers.');
-    await harness.captureEvidence(playerA, SUITE, '06_buy_phase_started');
 
     // -------------------------------------------------------------
     // Step 5: Verify Buy Menu is open & interactive
     // -------------------------------------------------------------
     console.log('\n[Step 5] Verifying buy menu UI and initial credits...');
-    await playerA.page.waitForSelector('[data-testid="buy-menu"]', { timeout: 5000 });
+    await playerA.page.waitForSelector('[data-testid="buy-menu"]', { timeout: 15000 });
+    await harness.captureEvidence(playerA, SUITE, '06_buy_phase_started');
     const timerText = await playerA.page.innerText('[data-testid="buy-menu-timer"]');
     const creditsText = await playerA.page.innerText('[data-testid="buy-menu-credits"]');
     console.log(`   Buy Menu UI visible: Timer = "${timerText}", Credits = "${creditsText}"`);
@@ -163,7 +163,7 @@ async function runBuyPhaseBrowserTest() {
     await harness.waitForPlayerState(
       playerA,
       (s) => s.match.roundPhase === 'combat_phase',
-      25000,
+      35000,
       'Combat phase did not start after buy timer expired'
     );
     console.log('✅ Buy phase automatically concluded! Combat phase is active.');

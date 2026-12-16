@@ -40,8 +40,8 @@ interface GameStore {
   // Match State
   matchStatus: 'waiting' | 'starting' | 'in_progress' | 'ended';
   setMatchStatus: (status: 'waiting' | 'starting' | 'in_progress' | 'ended') => void;
-  roundPhase: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_end';
-  setRoundPhase: (phase: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_end') => void;
+  roundPhase: 'waiting' | 'buy_phase' | 'combat_phase' | 'bomb_planted' | 'bomb_defused' | 'bomb_exploded' | 'round_end' | 'halftime' | 'match_end';
+  setRoundPhase: (phase: 'waiting' | 'buy_phase' | 'combat_phase' | 'bomb_planted' | 'bomb_defused' | 'bomb_exploded' | 'round_end' | 'halftime' | 'match_end') => void;
   currentRound: number;
   setCurrentRound: (r: number) => void;
   alphaRoundsWon: number;
@@ -108,6 +108,44 @@ interface GameStore {
   setActiveGrenade: (g: GrenadeId | null) => void;
   flashEffect: { intensity: number; duration: number; timestamp: number } | null;
   triggerFlash: (intensity: number, duration: number) => void;
+  radarPings: Array<{ id: string; name: string; team: string; x: number; y: number; z: number; expiresAt: number }>;
+  setRadarPings: (pings: Array<{ id: string; name: string; team: string; x: number; y: number; z: number; expiresAt: number }>) => void;
+  jamEndTime: number;
+  triggerSignalJam: (durationSec: number) => void;
+
+  // Competitive Bomb Defusal & Side Switching
+  attackerTeam: string;
+  defenderTeam: string;
+  bombState: string;
+  bombCarrierId: string;
+  bombSite: string;
+  bombX: number;
+  bombY: number;
+  bombZ: number;
+  bombTimeRemaining: number;
+  plantProgress: number;
+  defuseProgress: number;
+  plantingPlayerId: string;
+  defusingPlayerId: string;
+  isHalftime: boolean;
+  setBombSync: (data: {
+    attackerTeam: string;
+    defenderTeam: string;
+    bombState: string;
+    bombCarrierId: string;
+    bombSite: string;
+    bombX: number;
+    bombY: number;
+    bombZ: number;
+    bombTimeRemaining: number;
+    plantProgress: number;
+    defuseProgress: number;
+    plantingPlayerId: string;
+    defusingPlayerId: string;
+    isHalftime: boolean;
+  }) => void;
+  bombBanner: { text: string; color: string; timestamp: number } | null;
+  triggerBombBanner: (text: string, color?: string) => void;
 
   // Feedback & HUD
   hitmarker: HitmarkerState | null;
@@ -237,6 +275,28 @@ export const useGameStore = create<GameStore>((set) => ({
   flashEffect: null,
   triggerFlash: (intensity, duration) =>
     set({ flashEffect: { intensity, duration, timestamp: Date.now() } }),
+  radarPings: [],
+  setRadarPings: (radarPings) => set({ radarPings }),
+  jamEndTime: 0,
+  triggerSignalJam: (durationSec) => set({ jamEndTime: Date.now() + durationSec * 1000 }),
+
+  attackerTeam: 'alpha',
+  defenderTeam: 'bravo',
+  bombState: 'none',
+  bombCarrierId: '',
+  bombSite: '',
+  bombX: 0,
+  bombY: 0,
+  bombZ: 0,
+  bombTimeRemaining: 0,
+  plantProgress: 0,
+  defuseProgress: 0,
+  plantingPlayerId: '',
+  defusingPlayerId: '',
+  isHalftime: false,
+  setBombSync: (data) => set(data),
+  bombBanner: null,
+  triggerBombBanner: (text, color = '#f59e0b') => set({ bombBanner: { text, color, timestamp: Date.now() } }),
 
   hitmarker: null,
   triggerHitmarker: (isHeadshot, isFatal, damage) => {

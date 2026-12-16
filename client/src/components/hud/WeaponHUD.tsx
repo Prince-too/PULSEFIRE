@@ -4,6 +4,7 @@ import React from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import { WEAPON_REGISTRY, WeaponId } from '../../../../shared/src/weapons';
 import { GameModeId } from '../../../../shared/src/gameModes';
+import { colyseusManager } from '../../game/network/ColyseusManager';
 
 export const WeaponHUD: React.FC = () => {
   const currentWeapon = useGameStore((s) => s.currentWeapon);
@@ -21,8 +22,12 @@ export const WeaponHUD: React.FC = () => {
   const flashGrenades = useGameStore((s) => s.flashGrenades);
   const smokeGrenades = useGameStore((s) => s.smokeGrenades);
   const activeGrenade = useGameStore((s) => s.activeGrenade);
+  const bombState = useGameStore((s) => s.bombState);
+  const bombCarrierId = useGameStore((s) => s.bombCarrierId);
 
   if (isDead || matchStatus !== 'in_progress') return null;
+
+  const isBombCarrier = bombState === 'carried' && bombCarrierId === (colyseusManager.room?.sessionId || '');
 
   const weaponDef = WEAPON_REGISTRY[currentWeapon] || WEAPON_REGISTRY[WeaponId.SIDEARM];
   const primaryDef = primaryWeapon ? WEAPON_REGISTRY[primaryWeapon as WeaponId] : null;
@@ -33,6 +38,16 @@ export const WeaponHUD: React.FC = () => {
 
   return (
     <div className="pointer-events-none fixed bottom-6 right-8 z-30 flex flex-col items-end gap-1.5 select-none font-mono">
+      {/* Bomb Carrier Badge */}
+      {isBombCarrier && (
+        <div
+          data-testid="bomb-carrier-badge"
+          className="px-3 py-1 rounded bg-amber-500/25 border border-amber-400 text-amber-200 text-[11px] font-black tracking-widest mb-0.5"
+        >
+          [F] CARRYING SPIKE
+        </div>
+      )}
+
       {/* Grenade Inventory Slots */}
       {gameMode !== GameModeId.GUN_GAME && (
         <div className="flex items-center gap-1.5 mb-0.5">

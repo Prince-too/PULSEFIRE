@@ -11,6 +11,7 @@ export interface GameModeDef {
     tagline: string;
     isRoundBased: boolean;
     roundsToWin: number;
+    halftimeRound?: number;
     buyPhaseSeconds: number;
     roundDurationSeconds: number;
     defaultScoreLimit: number;

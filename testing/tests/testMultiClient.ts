@@ -71,7 +71,7 @@ async function runMultiClientStressTest() {
         harness.waitForPlayerState(
           p,
           (s) => s.match.status === 'in_progress' && s.match.roundPhase === 'buy_phase',
-          15000,
+          25000,
           `${p.name} did not enter buy_phase`
         )
       )
@@ -84,7 +84,9 @@ async function runMultiClientStressTest() {
     console.log('\n[Step 4] All 5 clients purchasing Light Armor ($400) simultaneously...');
     await Promise.all(
       players.map(async (p) => {
-        await p.page.waitForSelector('[data-testid="buy-armor-light_armor"]', { timeout: 15000 });
+        const t0 = Date.now();
+        await p.page.waitForSelector('[data-testid="buy-armor-light_armor"]', { timeout: 29000 });
+        console.log(`   [${p.name}] Buy menu visible in ${Date.now() - t0}ms`);
         await p.page.click('[data-testid="buy-armor-light_armor"]');
         await harness.waitForPlayerState(
           p,

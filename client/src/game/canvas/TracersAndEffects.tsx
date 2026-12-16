@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { colyseusManager } from '../network/ColyseusManager';
+import { colyseusManager, AbilityVisualEvent } from '../network/ColyseusManager';
+import { useGameStore } from '../../store/useGameStore';
+import { GrenadeDetonatedPayload } from '../../../../shared/src/protocol';
 
 export interface TracerItem {
   id: string;
@@ -42,18 +44,18 @@ const TracerBeam: React.FC<{ tracer: TracerItem }> = ({ tracer }) => {
     <group>
       {/* Outer Glowing Tracer Beam */}
       <mesh position={midpoint} quaternion={quaternion}>
-        <cylinderGeometry args={[0.022, 0.022, length, 6]} />
-        <meshBasicMaterial color={tracer.color} transparent opacity={0.85} />
+        <cylinderGeometry args={[0.032, 0.032, length, 6]} />
+        <meshBasicMaterial color={tracer.color} transparent opacity={0.9} />
       </mesh>
       {/* Bright White Tracer Core */}
       <mesh position={midpoint} quaternion={quaternion}>
-        <cylinderGeometry args={[0.009, 0.009, length, 5]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.95} />
+        <cylinderGeometry args={[0.014, 0.014, length, 5]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.98} />
       </mesh>
       {/* Impact Flash Burst at Endpoint */}
       <mesh position={tracer.end}>
-        <sphereGeometry args={[tracer.isHit ? 0.22 : 0.14, 8, 8]} />
-        <meshBasicMaterial color={tracer.isHit ? '#f43f5e' : '#fbbf24'} transparent opacity={0.9} />
+        <sphereGeometry args={[tracer.isHit ? 0.28 : 0.18, 8, 8]} />
+        <meshBasicMaterial color={tracer.isHit ? '#f43f5e' : '#fbbf24'} transparent opacity={0.95} />
       </mesh>
     </group>
   );
@@ -65,6 +67,34 @@ export const TracersAndEffects: React.FC<TracersAndEffectsProps> = ({ tracers, i
   const barriersGroupRef = useRef<THREE.Group>(null);
   const smokesGroupRef = useRef<THREE.Group>(null);
   const recoveryFieldsGroupRef = useRef<THREE.Group>(null);
+  const smokeBirthMapRef = useRef<Map<string, number>>(new Map());
+
+  const radarPings = useGameStore((s) => s.radarPings);
+  const bombState = useGameStore((s) => s.bombState);
+  const bombX = useGameStore((s) => s.bombX);
+  const bombY = useGameStore((s) => s.bombY);
+  const bombZ = useGameStore((s) => s.bombZ);
+  const [abilityPulses, setAbilityPulses] = useState<AbilityVisualEvent[]>([]);
+  const [detonations, setDetonations] = useState<Array<GrenadeDetonatedPayload & { id: string; createdAt: number }>>([]);
+
+  useEffect(() => {
+    const unsubAbility = colyseusManager.onAbilityEffect((evt) => {
+      setAbilityPulses((prev) => [...prev.slice(-10), evt]);
+    });
+    const unsubGrenade = colyseusManager.onGrenadeDetonated((data) => {
+      setDetonations((prev) => [...prev.slice(-10), { ...data, id: `det_${Date.now()}_${Math.random()}`, createdAt: Date.now() }]);
+    });
+    const cleanup = setInterval(() => {
+      const now = Date.now();
+      setAbilityPulses((prev) => prev.filter((e) => now - e.createdAt < 1400));
+      setDetonations((prev) => prev.filter((d) => now - d.createdAt < 900));
+    }, 100);
+    return () => {
+      unsubAbility();
+      unsubGrenade();
+      clearInterval(cleanup);
+    };
+  }, []);
 
   useFrame((state) => {
     const room = colyseusManager.room;
@@ -160,27 +190,29 @@ export const TracersAndEffects: React.FC<TracersAndEffectsProps> = ({ tracers, i
       });
     }
 
-    // 4. Render Dense Multi-Layer 3D Smoke Clouds (Smoke Grenade & Onyx Shade)
+    // 4. Render Dense Multi-Layer 3D Smoke Clouds with Gradual Expansion
     if (smokesGroupRef.current) {
       const smokes = room.state.smokes || [];
       while (smokesGroupRef.current.children.length < smokes.length) {
         const smokeGroup = new THREE.Group();
         const puffs: [number, number, number, number][] = [
-          [0, 1.8, 0, 4.6],
-          [-2.0, 1.4, 1.2, 3.4],
-          [2.0, 1.4, -1.2, 3.4],
-          [1.2, 1.6, 2.0, 3.2],
-          [-1.2, 2.2, -1.8, 3.2],
-          [0, 3.4, 0, 3.1],
+          [0, 1.8, 0, 4.8],
+          [-2.1, 1.4, 1.3, 3.5],
+          [2.1, 1.4, -1.3, 3.5],
+          [1.3, 1.7, 2.1, 3.3],
+          [-1.3, 2.2, -1.9, 3.3],
+          [0, 3.5, 0, 3.2],
+          [-0.8, 0.9, -0.8, 2.8],
+          [0.9, 0.9, 0.8, 2.8],
         ];
         puffs.forEach(([px, py, pz, pr]) => {
           const puff = new THREE.Mesh(
             new THREE.SphereGeometry(pr, 14, 12),
             new THREE.MeshStandardMaterial({
-              color: '#94a3b8',
+              color: '#cbd5e1',
               roughness: 0.95,
               transparent: true,
-              opacity: 0.94,
+              opacity: 0.92,
               depthWrite: true,
             })
           );
@@ -193,11 +225,18 @@ export const TracersAndEffects: React.FC<TracersAndEffectsProps> = ({ tracers, i
         smokesGroupRef.current.remove(smokesGroupRef.current.children[0]);
       }
 
+      const nowMs = Date.now();
       smokes.forEach((s: any, idx: number) => {
+        const key = s.id || `smk_${idx}`;
+        if (!smokeBirthMapRef.current.has(key)) {
+          smokeBirthMapRef.current.set(key, nowMs);
+        }
+        const ageSec = (nowMs - (smokeBirthMapRef.current.get(key) || nowMs)) / 1000;
+        const expandT = Math.min(1, Math.max(0.18, ageSec / 0.85));
         const child = smokesGroupRef.current?.children[idx];
         if (child) {
           child.position.set(s.x, Math.max(0, s.y - 1.2), s.z);
-          const pulse = 1 + Math.sin(state.clock.elapsedTime * 1.8 + idx) * 0.04;
+          const pulse = expandT * (1 + Math.sin(state.clock.elapsedTime * 1.8 + idx) * 0.04);
           child.scale.set(pulse, pulse, pulse);
         }
       });
@@ -251,10 +290,155 @@ export const TracersAndEffects: React.FC<TracersAndEffectsProps> = ({ tracers, i
       {/* Persistent Wall / Surface Bullet Impact Marks */}
       {impactMarks.map((mark) => (
         <mesh key={mark.id} position={mark.position}>
-          <sphereGeometry args={[mark.isHit ? 0.08 : 0.09, 6, 6]} />
-          <meshBasicMaterial color={mark.isHit ? '#f43f5e' : '#0f172a'} />
+          <sphereGeometry args={[mark.isHit ? 0.12 : 0.14, 6, 6]} />
+          <meshBasicMaterial color={mark.isHit ? '#f43f5e' : '#fbbf24'} />
         </mesh>
       ))}
+
+      {/* Vector Radar Pulse Enemy Reveal Beacons (Visible Through Walls) */}
+      {radarPings
+        .filter((p) => Date.now() < p.expiresAt)
+        .map((ping) => (
+          <group key={ping.id} position={[ping.x, ping.y + 1.0, ping.z]}>
+            <mesh renderOrder={999}>
+              <cylinderGeometry args={[0.25, 0.25, 2.2, 10]} />
+              <meshBasicMaterial color="#00f0ff" transparent opacity={0.45} depthTest={false} />
+            </mesh>
+            <mesh position={[0, 1.4, 0]} renderOrder={999}>
+              <octahedronGeometry args={[0.28, 0]} />
+              <meshBasicMaterial color="#f43f5e" transparent opacity={0.9} depthTest={false} />
+            </mesh>
+            {/* Dropped or Planted Bomb / Spike 3D Device */}
+      {(bombState === 'dropped' || bombState === 'planted') && (
+        <group position={[bombX, bombY + 0.16, bombZ]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.16, 0.22, 0.36, 8]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.5} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.22, 0]}>
+            <octahedronGeometry args={[0.14, 0]} />
+            <meshBasicMaterial color={bombState === 'planted' ? '#f43f5e' : '#fbbf24'} />
+          </mesh>
+          <mesh position={[0, -0.13, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.32, 0.44, 24]} />
+            <meshBasicMaterial
+              color={bombState === 'planted' ? '#f43f5e' : '#fbbf24'}
+              transparent
+              opacity={0.8}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          {bombState === 'planted' && (
+            <mesh position={[0, 2.5, 0]}>
+              <cylinderGeometry args={[0.04, 0.04, 5.0, 8]} />
+              <meshBasicMaterial color="#f43f5e" transparent opacity={0.45} />
+            </mesh>
+          )}
+        </group>
+      )}
+    </group>
+        ))}
+
+      {/* Ability Activation Rings (Radar Pulse, Signal Jam, Kinetic Dash) */}
+      {abilityPulses.map((evt) => {
+        const age = Math.min(1, (Date.now() - evt.createdAt) / 1100);
+        const radius = Math.max(0.5, evt.radius * age);
+        const ringColor =
+          evt.abilityId === 'signal_jam' ? '#a855f7' : evt.abilityId === 'kinetic_dash' ? '#ef4444' : '#00f0ff';
+        return (
+          <mesh
+            key={evt.id}
+            position={[evt.origin.x, 0.15, evt.origin.z]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <ringGeometry args={[Math.max(0.1, radius - 0.35), radius, 32]} />
+            <meshBasicMaterial color={ringColor} transparent opacity={Math.max(0, 0.85 * (1 - age))} side={THREE.DoubleSide} />
+          </mesh>
+        );
+      })}
+
+      {/* Frag Explosion Fireballs & Flash Detonation Bursts */}
+      {detonations.map((det) => {
+        const age = Math.min(1, (Date.now() - det.createdAt) / 800);
+        const isFrag = det.grenadeId === 'frag';
+        const isFlash = det.grenadeId === 'flash';
+        if (!isFrag && !isFlash) return null;
+        const scale = isFrag ? 0.5 + age * 4.2 : 0.4 + age * 2.2;
+        return (
+          <group key={det.id} position={[det.position.x, det.position.y + 0.3, det.position.z]}>
+            <mesh scale={[scale, scale, scale]}>
+              <sphereGeometry args={[1, 12, 10]} />
+              <meshBasicMaterial
+                color={isFrag ? '#f97316' : '#e0f2fe'}
+                transparent
+                opacity={Math.max(0, 0.85 * (1 - age))}
+              />
+            </mesh>
+            {isFrag && (
+              <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[scale * 1.35, scale * 1.35, 1]}>
+                <ringGeometry args={[0.7, 1.0, 24]} />
+                <meshBasicMaterial color="#ef4444" transparent opacity={Math.max(0, 0.75 * (1 - age))} side={THREE.DoubleSide} />
+              </mesh>
+            )}
+            {/* Dropped or Planted Bomb / Spike 3D Device */}
+      {(bombState === 'dropped' || bombState === 'planted') && (
+        <group position={[bombX, bombY + 0.16, bombZ]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.16, 0.22, 0.36, 8]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.5} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.22, 0]}>
+            <octahedronGeometry args={[0.14, 0]} />
+            <meshBasicMaterial color={bombState === 'planted' ? '#f43f5e' : '#fbbf24'} />
+          </mesh>
+          <mesh position={[0, -0.13, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.32, 0.44, 24]} />
+            <meshBasicMaterial
+              color={bombState === 'planted' ? '#f43f5e' : '#fbbf24'}
+              transparent
+              opacity={0.8}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          {bombState === 'planted' && (
+            <mesh position={[0, 2.5, 0]}>
+              <cylinderGeometry args={[0.04, 0.04, 5.0, 8]} />
+              <meshBasicMaterial color="#f43f5e" transparent opacity={0.45} />
+            </mesh>
+          )}
+        </group>
+      )}
+    </group>
+        );
+      })}
+      {/* Dropped or Planted Bomb / Spike 3D Device */}
+      {(bombState === 'dropped' || bombState === 'planted') && (
+        <group position={[bombX, bombY + 0.16, bombZ]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.16, 0.22, 0.36, 8]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.5} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.22, 0]}>
+            <octahedronGeometry args={[0.14, 0]} />
+            <meshBasicMaterial color={bombState === 'planted' ? '#f43f5e' : '#fbbf24'} />
+          </mesh>
+          <mesh position={[0, -0.13, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.32, 0.44, 24]} />
+            <meshBasicMaterial
+              color={bombState === 'planted' ? '#f43f5e' : '#fbbf24'}
+              transparent
+              opacity={0.8}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          {bombState === 'planted' && (
+            <mesh position={[0, 2.5, 0]}>
+              <cylinderGeometry args={[0.04, 0.04, 5.0, 8]} />
+              <meshBasicMaterial color="#f43f5e" transparent opacity={0.45} />
+            </mesh>
+          )}
+        </group>
+      )}
     </group>
   );
 };

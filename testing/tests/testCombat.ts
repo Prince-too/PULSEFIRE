@@ -112,7 +112,7 @@ async function runCombatBrowserTest() {
     await harness.waitForPlayerState(
       playerA,
       (s) => s.match.status === 'in_progress' && s.match.roundPhase === 'buy_phase',
-      15000,
+      25000,
       'Player A did not enter buy phase'
     );
     console.log(`✅ Match in Round 1 Buy Phase (Room ${roomCode}).`);
@@ -130,7 +130,7 @@ async function runCombatBrowserTest() {
     await harness.waitForPlayerState(
       playerA,
       (s) => s.match.roundPhase === 'combat_phase',
-      25000,
+      35000,
       'Combat phase did not start'
     );
     console.log('✅ Combat Phase started!');

@@ -13,6 +13,7 @@ export interface GameModeDef {
   tagline: string;
   isRoundBased: boolean;
   roundsToWin: number;
+  halftimeRound?: number;
   buyPhaseSeconds: number;
   roundDurationSeconds: number;
   defaultScoreLimit: number;
@@ -35,11 +36,12 @@ export const GUN_GAME_PROGRESSION: WeaponId[] = [
 export const GAME_MODE_REGISTRY: Record<GameModeId, GameModeDef> = {
   [GameModeId.TACTICAL]: {
     id: GameModeId.TACTICAL,
-    name: 'Tactical Elimination',
-    tagline: '5v5 Round-based tactical combat with economy and buy phase.',
+    name: 'Bomb Defusal',
+    tagline: '5v5 Attack & Defend bomb defusal with economy, buy phase, and halftime side swap.',
     isRoundBased: true,
     roundsToWin: 7, // First to 7 rounds wins
-    buyPhaseSeconds: 20,
+    halftimeRound: 6, // Switch Attack/Defend after 6 rounds played
+    buyPhaseSeconds: 30,
     roundDurationSeconds: 100, // 100s combat round
     defaultScoreLimit: 7,
     defaultDurationSeconds: 1200,

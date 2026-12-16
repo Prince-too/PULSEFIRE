@@ -4,8 +4,8 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
-import { WeaponId, WEAPON_REGISTRY } from '../../../../shared/src/weapons';
-import { CharacterId, CHARACTER_REGISTRY } from '../../../../shared/src/characters';
+import { CharacterId } from '../../../../shared/src/characters';
+import { OperatorModel } from './OperatorModel';
 
 interface RemotePlayerProps {
   id: string;
@@ -52,7 +52,6 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
   const rightArmRef = useRef<THREE.Group>(null);
   const nameplateRef = useRef<THREE.Group>(null);
 
-  // Animation & movement tracking refs
   const prevPosRef = useRef(new THREE.Vector3(targetX, targetY, targetZ));
   const velocityRef = useRef(0);
   const walkPhaseRef = useRef(0);
@@ -65,7 +64,6 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       nameplateRef.current.lookAt(state.camera.position);
     }
 
-    // 1. Calculate horizontal movement velocity for walk/sprint cycle
     const currentPos = new THREE.Vector3(targetX, targetY, targetZ);
     const horizDist = Math.hypot(
       currentPos.x - prevPosRef.current.x,
@@ -78,23 +76,19 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       Math.min(1, delta * 12)
     );
 
-    // 2. Smooth position and yaw interpolation
     rootRef.current.position.x = THREE.MathUtils.lerp(rootRef.current.position.x, targetX, Math.min(1, delta * 24));
     rootRef.current.position.y = THREE.MathUtils.lerp(rootRef.current.position.y, targetY, Math.min(1, delta * 24));
     rootRef.current.position.z = THREE.MathUtils.lerp(rootRef.current.position.z, targetZ, Math.min(1, delta * 24));
 
-    // Shortest-angle yaw lerp
     let dYaw = yaw - rootRef.current.rotation.y;
     while (dYaw > Math.PI) dYaw -= Math.PI * 2;
     while (dYaw < -Math.PI) dYaw += Math.PI * 2;
     rootRef.current.rotation.y += dYaw * Math.min(1, delta * 24);
 
-    // 3. Head pitch tracking
     if (headRef.current) {
       headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, -pitch * 0.65, Math.min(1, delta * 20));
     }
 
-    // 4. Death animation interpolation (smooth collapse)
     if (isDead) {
       deathProgressRef.current = THREE.MathUtils.lerp(deathProgressRef.current, 1, Math.min(1, delta * 8));
     } else {
@@ -115,7 +109,6 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
       if (rightArmRef.current) rightArmRef.current.rotation.z = THREE.MathUtils.lerp(rightArmRef.current.rotation.z, 0, Math.min(1, delta * 15));
     }
 
-    // 5. Locomotion, Sprint, Jump & Idle Kinematics
     const isMoving = velocityRef.current > 0.35;
     const isSprinting = velocityRef.current > 7.2;
     const isAirborne = targetY > 0.15;
@@ -130,14 +123,14 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
     const strideAmp = isSprinting ? 0.78 : 0.55;
     const legAngle = isAirborne ? 0.35 : Math.sin(walkPhaseRef.current) * (isMoving ? strideAmp : 0);
     const armAngle = isAirborne ? -0.25 : -legAngle * 0.65;
-    const crouchOffset = isCrouching ? -0.34 : 0;
+    const crouchOffset = isCrouching ? -0.32 : 0;
     const idleBob = !isMoving ? Math.sin(idlePhaseRef.current) * 0.015 : 0;
-    const runBob = isMoving && !isAirborne ? Math.abs(Math.sin(walkPhaseRef.current * 2)) * (isSprinting ? 0.06 : 0.035) : 0;
+    const runBob = isMoving && !isAirborne ? Math.abs(Math.sin(walkPhaseRef.current * 2)) * (isSprinting ? 0.05 : 0.03) : 0;
 
     if (torsoRef.current) {
       torsoRef.current.position.y = THREE.MathUtils.lerp(
         torsoRef.current.position.y,
-        0.92 + crouchOffset + idleBob + runBob,
+        0.94 + crouchOffset + idleBob + runBob,
         Math.min(1, delta * 22)
       );
       const targetLean = isSprinting ? 0.14 : isCrouching ? 0.12 : 0;
@@ -146,18 +139,18 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
 
     if (leftLegRef.current) {
       leftLegRef.current.rotation.x = THREE.MathUtils.lerp(leftLegRef.current.rotation.x, legAngle, Math.min(1, delta * 20));
-      leftLegRef.current.position.y = THREE.MathUtils.lerp(leftLegRef.current.position.y, isCrouching ? 0.24 : 0.42, Math.min(1, delta * 20));
+      leftLegRef.current.position.y = THREE.MathUtils.lerp(leftLegRef.current.position.y, isCrouching ? 0.44 : 0.64, Math.min(1, delta * 20));
     }
     if (rightLegRef.current) {
       rightLegRef.current.rotation.x = THREE.MathUtils.lerp(rightLegRef.current.rotation.x, isAirborne ? -0.25 : -legAngle, Math.min(1, delta * 20));
-      rightLegRef.current.position.y = THREE.MathUtils.lerp(rightLegRef.current.position.y, isCrouching ? 0.24 : 0.42, Math.min(1, delta * 20));
+      rightLegRef.current.position.y = THREE.MathUtils.lerp(rightLegRef.current.position.y, isCrouching ? 0.44 : 0.64, Math.min(1, delta * 20));
     }
 
     if (leftArmRef.current) {
-      leftArmRef.current.rotation.x = THREE.MathUtils.lerp(leftArmRef.current.rotation.x, 0.42 + armAngle * 0.28, Math.min(1, delta * 20));
+      leftArmRef.current.rotation.x = THREE.MathUtils.lerp(leftArmRef.current.rotation.x, 0.25 + armAngle * 0.28, Math.min(1, delta * 20));
     }
     if (rightArmRef.current) {
-      rightArmRef.current.rotation.x = THREE.MathUtils.lerp(rightArmRef.current.rotation.x, 0.42 - pitch * 0.7 - armAngle * 0.18, Math.min(1, delta * 20));
+      rightArmRef.current.rotation.x = THREE.MathUtils.lerp(rightArmRef.current.rotation.x, -0.35 - pitch * 0.7 - armAngle * 0.18, Math.min(1, delta * 20));
     }
   });
 
@@ -168,22 +161,8 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
   const healthPct = Math.max(0, Math.min(1, health / Math.max(1, maxHealth)));
   const armorPct = Math.max(0, Math.min(1, armor / Math.max(1, maxArmor)));
 
-  const charDef = CHARACTER_REGISTRY[characterId as CharacterId] || CHARACTER_REGISTRY[CharacterId.SCOUT];
-  const wep = WEAPON_REGISTRY[weaponId as WeaponId] || WEAPON_REGISTRY[WeaponId.SIDEARM];
-
-  const isVector = charDef.id === CharacterId.SCOUT;
-  const isMason = charDef.id === CharacterId.ENGINEER;
-  const isCipher = charDef.id === CharacterId.DISRUPTOR;
-  const isVitalis = charDef.id === CharacterId.MEDIC;
-  const isStrider = charDef.id === CharacterId.MOBILITY;
-  const isShade = charDef.id === CharacterId.CONTROLLER;
-
-  const isLongGun = wep.category === 'rifle' || wep.category === 'sniper' || wep.category === 'heavy';
-  const isShotgun = wep.category === 'shotgun';
-
   return (
     <group ref={rootRef} position={[targetX, targetY, targetZ]}>
-      {/* Subtle Ground Team Beacon Ring for Instant Friend/Foe Clarity */}
       {!isDead && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
           <ringGeometry args={[0.38, 0.45, 24]} />
@@ -191,7 +170,6 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
         </mesh>
       )}
 
-      {/* 3D Overhead Name, Armor & Health Display */}
       {!isDead && (
         <group ref={nameplateRef} position={[0, isCrouching ? 1.85 : 2.38, 0]}>
           <Text
@@ -229,260 +207,20 @@ export const RemotePlayer: React.FC<RemotePlayerProps> = ({
         </group>
       )}
 
-      {/* Main Skeletal Structure */}
-      <group ref={torsoRef} position={[0, 0.92, 0]}>
-        {/* Primary Jacket / Armor Torso */}
-        <mesh castShadow receiveShadow position={[0, 0, 0]}>
-          <boxGeometry args={[isMason ? 0.58 : 0.5, 0.68, isMason ? 0.34 : 0.3]} />
-          <meshStandardMaterial color={charDef.armorColor} metalness={0.15} roughness={0.65} />
-        </mesh>
-
-        {/* Tactical Harness / Chest Vest */}
-        <mesh position={[0, 0.05, 0.16]}>
-          <boxGeometry args={[0.38, 0.42, 0.05]} />
-          <meshStandardMaterial color={charDef.secondaryColor} metalness={0.2} roughness={0.55} />
-        </mesh>
-
-        {/* Pulsefire V-Emblem / Operator Accent Strip on Chest */}
-        <mesh position={[0, 0.14, 0.19]}>
-          <boxGeometry args={[0.14, 0.08, 0.015]} />
-          <meshBasicMaterial color={charDef.visorColor} />
-        </mesh>
-
-        {/* High Tactical Collar (Vector, Cipher, Vitalis, Strider) */}
-        {!isMason && (
-          <mesh position={[0, 0.36, -0.02]}>
-            <boxGeometry args={[0.34, 0.12, 0.3]} />
-            <meshStandardMaterial color={charDef.armorColor} roughness={0.7} />
-          </mesh>
-        )}
-        {isCipher && (
-          <mesh position={[0, 0.42, -0.02]}>
-            <boxGeometry args={[0.36, 0.03, 0.31]} />
-            <meshBasicMaterial color={charDef.visorColor} />
-          </mesh>
-        )}
-
-        {/* Belt & Operator Utility Pouches / Canisters */}
-        <mesh position={[0, -0.28, 0]}>
-          <boxGeometry args={[0.52, 0.09, 0.33]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.6} />
-        </mesh>
-        {(isCipher || isShade || isVitalis) && (
-          <>
-            <mesh position={[0.16, -0.26, 0.18]}>
-              <cylinderGeometry args={[0.025, 0.025, 0.12, 8]} />
-              <meshBasicMaterial color={charDef.visorColor} />
-            </mesh>
-            <mesh position={[0.22, -0.26, 0.16]}>
-              <cylinderGeometry args={[0.025, 0.025, 0.12, 8]} />
-              <meshBasicMaterial color={charDef.visorColor} />
-            </mesh>
-          </>
-        )}
-
-        {/* Back Equipment: Medical Pack (Vitalis), Stealth Cape (Onyx Shade), or Tactical Pack */}
-        {isVitalis ? (
-          <group position={[0, 0.08, -0.2]}>
-            <mesh castShadow>
-              <boxGeometry args={[0.32, 0.4, 0.14]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
-            </mesh>
-            <mesh position={[0, 0.02, -0.075]}>
-              <boxGeometry args={[0.16, 0.05, 0.01]} />
-              <meshBasicMaterial color="#14b8a6" />
-            </mesh>
-            <mesh position={[0, 0.02, -0.075]}>
-              <boxGeometry args={[0.05, 0.16, 0.01]} />
-              <meshBasicMaterial color="#14b8a6" />
-            </mesh>
-          </group>
-        ) : isShade ? (
-          <group position={[0, -0.05, -0.19]} rotation={[0.12, 0, 0]}>
-            <mesh castShadow>
-              <boxGeometry args={[0.38, 0.65, 0.04]} />
-              <meshStandardMaterial color="#111118" roughness={0.85} />
-            </mesh>
-            <mesh position={[0, -0.28, -0.025]}>
-              <boxGeometry args={[0.36, 0.06, 0.01]} />
-              <meshBasicMaterial color="#8b5cf6" />
-            </mesh>
-          </group>
-        ) : (
-          <group position={[0, 0.08, -0.18]}>
-            <mesh>
-              <boxGeometry args={[0.28, 0.36, 0.08]} />
-              <meshStandardMaterial color={charDef.secondaryColor} metalness={0.7} roughness={0.35} />
-            </mesh>
-            <mesh position={[0, 0.02, -0.045]}>
-              <boxGeometry args={[0.14, 0.18, 0.015]} />
-              <meshBasicMaterial color={teamColor} />
-            </mesh>
-          </group>
-        )}
-
-        {/* Head, Hair / Hood & Signature Gear */}
-        <group ref={headRef} position={[0, 0.54, 0]}>
-          <mesh castShadow position={[0, 0, 0]}>
-            <boxGeometry args={[0.26, 0.28, 0.26]} />
-            <meshStandardMaterial color="#d4a373" roughness={0.7} />
-          </mesh>
-
-          {isShade ? (
-            <group>
-              <mesh position={[0, 0.04, -0.02]}>
-                <boxGeometry args={[0.31, 0.31, 0.31]} />
-                <meshStandardMaterial color="#111116" roughness={0.8} />
-              </mesh>
-              <mesh position={[0.08, 0.1, 0.14]}>
-                <boxGeometry args={[0.07, 0.12, 0.04]} />
-                <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
-              </mesh>
-            </group>
-          ) : (
-            <mesh position={[0, 0.13, -0.01]}>
-              <boxGeometry args={[0.28, 0.11, 0.28]} />
-              <meshStandardMaterial color="#18181b" roughness={0.85} />
-            </mesh>
-          )}
-
-          {isVector && (
-            <mesh position={[0, 0.03, 0.14]}>
-              <boxGeometry args={[0.25, 0.075, 0.035]} />
-              <meshBasicMaterial color="#00f0ff" transparent opacity={0.85} />
-            </mesh>
-          )}
-          {isCipher && (
-            <group position={[0, -0.06, 0.13]}>
-              <mesh>
-                <boxGeometry args={[0.25, 0.13, 0.05]} />
-                <meshStandardMaterial color="#09090b" metalness={0.7} roughness={0.3} />
-              </mesh>
-              <mesh position={[-0.07, 0, 0.028]}>
-                <boxGeometry args={[0.05, 0.025, 0.01]} />
-                <meshBasicMaterial color="#a855f7" />
-              </mesh>
-              <mesh position={[0.07, 0, 0.028]}>
-                <boxGeometry args={[0.05, 0.025, 0.01]} />
-                <meshBasicMaterial color="#a855f7" />
-              </mesh>
-            </group>
-          )}
-          {isVitalis && (
-            <mesh position={[0, 0.12, 0.14]}>
-              <boxGeometry args={[0.24, 0.065, 0.04]} />
-              <meshBasicMaterial color="#2dd4bf" />
-            </mesh>
-          )}
-          {isStrider && (
-            <mesh position={[0, 0.09, 0]}>
-              <boxGeometry args={[0.28, 0.055, 0.28]} />
-              <meshStandardMaterial color="#18181b" />
-            </mesh>
-          )}
-          {isMason && (
-            <mesh position={[0, -0.08, 0.11]}>
-              <boxGeometry args={[0.24, 0.11, 0.06]} />
-              <meshStandardMaterial color="#292524" roughness={0.9} />
-            </mesh>
-          )}
-        </group>
-
-        {/* Left Arm with Team Beacon Armband & Operator Wrist Tech */}
-        <group ref={leftArmRef} position={[-0.33, 0.24, 0]}>
-          <mesh position={[0, 0.04, 0]}>
-            <boxGeometry args={[isMason ? 0.16 : 0.13, 0.14, 0.15]} />
-            <meshStandardMaterial color={isMason ? charDef.armorColor : teamColor} metalness={0.6} />
-          </mesh>
-          <mesh position={[0, -0.15, 0.05]} rotation={[0.4, 0, 0]}>
-            <boxGeometry args={[0.11, 0.3, 0.11]} />
-            <meshStandardMaterial color={charDef.armorColor} roughness={0.65} />
-          </mesh>
-          <mesh position={[0.08, -0.31, 0.22]} rotation={[0.8, -0.3, 0]}>
-            <boxGeometry args={[isMason ? 0.13 : 0.1, 0.26, isMason ? 0.13 : 0.1]} />
-            <meshStandardMaterial color={charDef.secondaryColor} />
-          </mesh>
-          <mesh position={[0.06, -0.28, 0.22]} rotation={[0.8, -0.3, 0]}>
-            <boxGeometry args={[0.115, 0.07, 0.115]} />
-            <meshBasicMaterial color={charDef.visorColor} />
-          </mesh>
-        </group>
-
-        {/* Right Arm Holding Pulsefire Weapon */}
-        <group ref={rightArmRef} position={[0.33, 0.24, 0]}>
-          <mesh position={[0, 0.04, 0]}>
-            <boxGeometry args={[isMason ? 0.16 : 0.13, 0.14, 0.15]} />
-            <meshStandardMaterial color={isMason ? charDef.armorColor : teamColor} metalness={0.6} />
-          </mesh>
-          <mesh position={[0, -0.15, 0.05]} rotation={[0.4, 0, 0]}>
-            <boxGeometry args={[0.11, 0.3, 0.11]} />
-            <meshStandardMaterial color={charDef.armorColor} roughness={0.65} />
-          </mesh>
-          <mesh position={[-0.08, -0.31, 0.22]} rotation={[0.8, 0.3, 0]}>
-            <boxGeometry args={[0.1, 0.26, 0.1]} />
-            <meshStandardMaterial color={charDef.secondaryColor} />
-          </mesh>
-
-          <group position={[-0.12, -0.27, isLongGun ? 0.48 : 0.38]} rotation={[-0.08, 0, 0]}>
-            <mesh castShadow position={[0, -0.02, 0]}>
-              <boxGeometry args={[0.065, 0.07, isLongGun ? 0.72 : isShotgun ? 0.56 : 0.32]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.25} />
-            </mesh>
-            <mesh castShadow position={[0, 0.03, 0]}>
-              <boxGeometry args={[0.06, 0.045, isLongGun ? 0.68 : isShotgun ? 0.52 : 0.3]} />
-              <meshStandardMaterial color="#e2e8f0" metalness={0.5} roughness={0.3} />
-            </mesh>
-            <mesh position={[0, 0.056, 0.04]}>
-              <boxGeometry args={[0.03, 0.015, isLongGun ? 0.48 : 0.22]} />
-              <meshBasicMaterial color={wep.visual.neonColor} />
-            </mesh>
-          </group>
-        </group>
-      </group>
-
-      {/* Left Leg */}
-      <group ref={leftLegRef} position={[-0.15, 0.42, 0]}>
-        <mesh position={[0, -0.12, 0]} castShadow>
-          <boxGeometry args={[0.16, 0.32, 0.17]} />
-          <meshStandardMaterial color={isVitalis ? charDef.armorColor : charDef.secondaryColor} roughness={0.75} />
-        </mesh>
-        <mesh position={[0, -0.27, 0.085]}>
-          <boxGeometry args={[0.14, 0.11, 0.045]} />
-          <meshStandardMaterial color={isStrider ? '#ef4444' : '#334155'} metalness={0.7} />
-        </mesh>
-        <mesh position={[0, -0.41, 0.02]} castShadow>
-          <boxGeometry args={[0.15, 0.3, 0.21]} />
-          <meshStandardMaterial color={isStrider ? '#dc2626' : '#0f172a'} roughness={0.6} />
-        </mesh>
-        {isStrider && (
-          <mesh position={[0, -0.38, 0.12]}>
-            <boxGeometry args={[0.06, 0.18, 0.02]} />
-            <meshBasicMaterial color="#ef4444" />
-          </mesh>
-        )}
-      </group>
-
-      {/* Right Leg */}
-      <group ref={rightLegRef} position={[0.15, 0.42, 0]}>
-        <mesh position={[0, -0.12, 0]} castShadow>
-          <boxGeometry args={[0.16, 0.32, 0.17]} />
-          <meshStandardMaterial color={isVitalis ? charDef.armorColor : charDef.secondaryColor} roughness={0.75} />
-        </mesh>
-        <mesh position={[0, -0.27, 0.085]}>
-          <boxGeometry args={[0.14, 0.11, 0.045]} />
-          <meshStandardMaterial color={isStrider ? '#ef4444' : '#334155'} metalness={0.7} />
-        </mesh>
-        <mesh position={[0, -0.41, 0.02]} castShadow>
-          <boxGeometry args={[0.15, 0.3, 0.21]} />
-          <meshStandardMaterial color={isStrider ? '#dc2626' : '#0f172a'} roughness={0.6} />
-        </mesh>
-        {isStrider && (
-          <mesh position={[0, -0.38, 0.12]}>
-            <boxGeometry args={[0.06, 0.18, 0.02]} />
-            <meshBasicMaterial color="#ef4444" />
-          </mesh>
-        )}
-      </group>
+      <OperatorModel
+        characterId={characterId}
+        team={team}
+        weaponId={weaponId}
+        showWeapon={!isDead}
+        rigRefs={{
+          headRef,
+          torsoRef,
+          leftLegRef,
+          rightLegRef,
+          leftArmRef,
+          rightArmRef,
+        }}
+      />
     </group>
   );
 };

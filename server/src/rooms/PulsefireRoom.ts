@@ -28,6 +28,9 @@ export class PulsefireRoom extends Room<PulsefireState> {
   private tickRate = 30; // 30Hz authoritative simulation
   private nextProjectileId = 1;
   private nextEntityId = 1;
+  private plantStartPos: { x: number; z: number } | null = null;
+  private plantingSiteId: 'A' | 'B' | '' = '';
+  private defuseStartPos: { x: number; z: number } | null = null;
 
   onCreate(options: any) {
     this.setState(new PulsefireState());
@@ -103,8 +106,13 @@ export class PulsefireRoom extends Room<PulsefireState> {
         moveZ = (moveZ / len) * speed;
       }
 
-      player.vx = moveX;
-      player.vz = moveZ;
+      if (Date.now() < player.dashEndTime) {
+        player.vx = player.dashVx;
+        player.vz = player.dashVz;
+      } else {
+        player.vx = moveX;
+        player.vz = moveZ;
+      }
 
       if (data.jump && player.isGrounded && !player.isCrouching) {
         player.vy = 8.5;
@@ -410,6 +418,46 @@ export class PulsefireRoom extends Room<PulsefireState> {
 
       // Execute ability logic based on character
       switch (player.characterId) {
+        case CharacterId.SCOUT: {
+          // Radar Pulse: reveal enemies within radius to Scout and teammates
+          const radius = charDef.ability.radius || 35;
+          const duration = charDef.ability.duration || 4.5;
+          const targets: Array<{ id: string; name: string; team: string; x: number; y: number; z: number }> = [];
+          this.state.players.forEach((other) => {
+            if (other.id === player.id || other.isDead) return;
+            if (this.state.gameMode !== GameModeId.FFA && other.team === player.team) return;
+            const dist = Math.hypot(other.x - player.x, other.z - player.z);
+            if (dist <= radius) {
+              targets.push({ id: other.id, name: other.name, team: other.team, x: other.x, y: other.y, z: other.z });
+            }
+          });
+          this.clients.forEach((c) => {
+            const p = this.state.players.get(c.sessionId);
+            if (!p) return;
+            if (p.id === player.id || (this.state.gameMode !== GameModeId.FFA && p.team === player.team)) {
+              c.send(ProtocolMessage.RADAR_PING, { origin, radius, duration, targets });
+            }
+          });
+          break;
+        }
+
+        case CharacterId.DISRUPTOR: {
+          // Signal Jam: disrupt enemy HUD, crosshair, and audio within radius
+          const radius = charDef.ability.radius || 25;
+          const duration = charDef.ability.duration || 5.0;
+          this.clients.forEach((c) => {
+            const other = this.state.players.get(c.sessionId);
+            if (!other || other.id === player.id || other.isDead) return;
+            if (this.state.gameMode !== GameModeId.FFA && other.team === player.team) return;
+            const dist = Math.hypot(other.x - player.x, other.z - player.z);
+            if (dist <= radius) {
+              other.jammedUntil = now + duration * 1000;
+              c.send(ProtocolMessage.SIGNAL_JAMMED, { origin, radius, duration });
+            }
+          });
+          break;
+        }
+
         case CharacterId.ENGINEER: {
           // Spawn Kinetic Barrier in front of engineer
           const barrier = new BarrierState();
@@ -457,9 +505,12 @@ export class PulsefireRoom extends Room<PulsefireState> {
         }
 
         case CharacterId.MOBILITY: {
-          // Kinetic Dash
-          player.vx += forwardDir.x * 24;
-          player.vz += forwardDir.z * 24;
+          // Kinetic Dash (authoritative 260ms impulse preserved across input packets)
+          player.dashEndTime = now + 260;
+          player.dashVx = forwardDir.x * 24;
+          player.dashVz = forwardDir.z * 24;
+          player.vx = player.dashVx;
+          player.vz = player.dashVz;
           break;
         }
       }
@@ -548,6 +599,55 @@ export class PulsefireRoom extends Room<PulsefireState> {
         });
       }
     });
+
+    // 11. Bomb Planting & Defusing
+    this.onMessage(ProtocolMessage.BOMB_PLANT_START, (client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player || player.isDead) return;
+      if (this.state.gameMode !== GameModeId.TACTICAL || this.state.roundPhase !== 'combat_phase') return;
+      if (this.state.bombState !== 'carried' || this.state.bombCarrierId !== player.id) return;
+      if (player.team !== this.state.attackerTeam) return;
+
+      const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.DEADLOCK];
+      const sites = mapDef.bombSites || [];
+      const inSite = sites.find((s) => Math.hypot(player.x - s.x, player.z - s.z) <= s.radius);
+      if (!inSite) return;
+
+      this.state.plantingPlayerId = player.id;
+      this.state.plantProgress = 0;
+      this.plantingSiteId = inSite.id;
+      this.plantStartPos = { x: player.x, z: player.z };
+    });
+
+    this.onMessage(ProtocolMessage.BOMB_PLANT_CANCEL, (client) => {
+      if (this.state.plantingPlayerId === client.sessionId) {
+        this.state.plantingPlayerId = '';
+        this.state.plantProgress = 0;
+        this.plantingSiteId = '';
+        this.plantStartPos = null;
+      }
+    });
+
+    this.onMessage(ProtocolMessage.BOMB_DEFUSE_START, (client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player || player.isDead) return;
+      if (this.state.gameMode !== GameModeId.TACTICAL || this.state.bombState !== 'planted') return;
+      if (player.team !== this.state.defenderTeam) return;
+      const dist = Math.hypot(player.x - this.state.bombX, player.z - this.state.bombZ);
+      if (dist > 3.2) return;
+
+      this.state.defusingPlayerId = player.id;
+      this.state.defuseProgress = 0;
+      this.defuseStartPos = { x: player.x, z: player.z };
+    });
+
+    this.onMessage(ProtocolMessage.BOMB_DEFUSE_CANCEL, (client) => {
+      if (this.state.defusingPlayerId === client.sessionId) {
+        this.state.defusingPlayerId = '';
+        this.state.defuseProgress = 0;
+        this.defuseStartPos = null;
+      }
+    });
   }
 
   onJoin(client: Client, options: any) {
@@ -592,6 +692,49 @@ export class PulsefireRoom extends Room<PulsefireState> {
 
     this.state.players.delete(client.sessionId);
 
+    // Handle bomb carrier disconnect
+    if (this.state.gameMode === GameModeId.TACTICAL && this.state.matchStatus === 'in_progress') {
+      if (this.state.plantingPlayerId === player.id) {
+        this.state.plantingPlayerId = '';
+        this.state.plantProgress = 0;
+        this.plantingSiteId = '';
+        this.plantStartPos = null;
+      }
+      if (this.state.defusingPlayerId === player.id) {
+        this.state.defusingPlayerId = '';
+        this.state.defuseProgress = 0;
+        this.defuseStartPos = null;
+      }
+      if (this.state.bombState === 'carried' && this.state.bombCarrierId === player.id) {
+        const nextAttacker: PlayerState[] = [];
+        this.state.players.forEach((p) => {
+          if (!p.isDead && p.team === this.state.attackerTeam) nextAttacker.push(p);
+        });
+        if (nextAttacker.length > 0) {
+          const chosen = nextAttacker[0];
+          this.state.bombCarrierId = chosen.id;
+          this.broadcast(ProtocolMessage.BOMB_EVENT, {
+            type: 'assigned',
+            playerId: chosen.id,
+            playerName: chosen.name,
+            attackerTeam: this.state.attackerTeam,
+          });
+        } else {
+          this.state.bombState = 'dropped';
+          this.state.bombCarrierId = '';
+          this.state.bombX = player.x;
+          this.state.bombY = 0;
+          this.state.bombZ = player.z;
+          this.broadcast(ProtocolMessage.BOMB_EVENT, {
+            type: 'dropped',
+            x: player.x,
+            y: 0,
+            z: player.z,
+          });
+        }
+      }
+    }
+
     // Host migration
     if (player.isHost && this.state.players.size > 0) {
       let nextHostId = '';
@@ -608,7 +751,7 @@ export class PulsefireRoom extends Room<PulsefireState> {
       }
     }
 
-    if (this.state.matchStatus === 'starting' && this.state.players.size < 2) {
+    if (this.state.matchStatus === 'starting' && this.state.players.size < 1) {
       if (this.countdownInterval) {
         clearInterval(this.countdownInterval);
         this.countdownInterval = null;
@@ -660,8 +803,11 @@ export class PulsefireRoom extends Room<PulsefireState> {
         player.isReloading = false;
       }
 
-      // Input timeout deceleration
-      if (now - player.lastInputTime > 250) {
+      // Input timeout deceleration (respect active dash)
+      if (now < player.dashEndTime) {
+        player.vx = player.dashVx;
+        player.vz = player.dashVz;
+      } else if (now - player.lastInputTime > 250) {
         player.vx = 0;
         player.vz = 0;
       }
@@ -696,6 +842,79 @@ export class PulsefireRoom extends Room<PulsefireState> {
       player.x = clamped.x;
       player.z = clamped.z;
     });
+
+    // 1.5 Update Bomb Carrier Sync, Pickup, Planting & Defusing
+    if (this.state.gameMode === GameModeId.TACTICAL && this.state.matchStatus === 'in_progress') {
+      if (this.state.bombState === 'carried' && this.state.bombCarrierId) {
+        const carrier = this.state.players.get(this.state.bombCarrierId);
+        if (carrier) {
+          this.state.bombX = carrier.x;
+          this.state.bombY = carrier.y;
+          this.state.bombZ = carrier.z;
+        }
+      } else if (this.state.bombState === 'dropped') {
+        this.state.players.forEach((p) => {
+          if (this.state.bombState !== 'dropped') return;
+          if (!p.isDead && p.team === this.state.attackerTeam) {
+            if (Math.hypot(p.x - this.state.bombX, p.z - this.state.bombZ) <= 2.2) {
+              this.state.bombState = 'carried';
+              this.state.bombCarrierId = p.id;
+              this.broadcast(ProtocolMessage.BOMB_EVENT, {
+                type: 'picked_up',
+                playerId: p.id,
+                playerName: p.name,
+                attackerTeam: this.state.attackerTeam,
+              });
+            }
+          }
+        });
+      }
+
+      // Advance Bomb Plant
+      if (this.state.plantingPlayerId && this.state.roundPhase === 'combat_phase') {
+        const planter = this.state.players.get(this.state.plantingPlayerId);
+        const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.DEADLOCK];
+        const site = (mapDef.bombSites || []).find((s) => s.id === this.plantingSiteId);
+        const movedTooFar =
+          !planter ||
+          !this.plantStartPos ||
+          Math.hypot(planter.x - this.plantStartPos.x, planter.z - this.plantStartPos.z) > 1.5;
+
+        if (!planter || planter.isDead || !site || movedTooFar || this.state.bombCarrierId !== planter.id) {
+          this.state.plantingPlayerId = '';
+          this.state.plantProgress = 0;
+          this.plantingSiteId = '';
+          this.plantStartPos = null;
+        } else {
+          this.state.plantProgress = Math.min(1, this.state.plantProgress + dt / 3.2);
+          if (this.state.plantProgress >= 1) {
+            this.completeBombPlant(planter, site.id);
+          }
+        }
+      }
+
+      // Advance Bomb Defuse
+      if (this.state.defusingPlayerId && this.state.bombState === 'planted') {
+        const defuser = this.state.players.get(this.state.defusingPlayerId);
+        const movedTooFar =
+          !defuser ||
+          !this.defuseStartPos ||
+          Math.hypot(defuser.x - this.defuseStartPos.x, defuser.z - this.defuseStartPos.z) > 1.5;
+        const tooFarFromBomb =
+          !defuser || Math.hypot(defuser.x - this.state.bombX, defuser.z - this.state.bombZ) > 3.2;
+
+        if (!defuser || defuser.isDead || movedTooFar || tooFarFromBomb) {
+          this.state.defusingPlayerId = '';
+          this.state.defuseProgress = 0;
+          this.defuseStartPos = null;
+        } else {
+          this.state.defuseProgress = Math.min(1, this.state.defuseProgress + dt / 5.0);
+          if (this.state.defuseProgress >= 1) {
+            this.completeBombDefuse(defuser);
+          }
+        }
+      }
+    }
 
     // 2. Active Ability Zones (Medic Recovery Field)
     for (let i = this.state.recoveryFields.length - 1; i >= 0; i--) {
@@ -1023,6 +1242,36 @@ export class PulsefireRoom extends Room<PulsefireState> {
       timestamp: Date.now(),
     });
 
+    // Handle bomb drop & cancel plant/defuse on death
+    if (this.state.gameMode === GameModeId.TACTICAL) {
+      if (this.state.plantingPlayerId === victim.id) {
+        this.state.plantingPlayerId = '';
+        this.state.plantProgress = 0;
+        this.plantingSiteId = '';
+        this.plantStartPos = null;
+      }
+      if (this.state.defusingPlayerId === victim.id) {
+        this.state.defusingPlayerId = '';
+        this.state.defuseProgress = 0;
+        this.defuseStartPos = null;
+      }
+      if (this.state.bombState === 'carried' && this.state.bombCarrierId === victim.id) {
+        this.state.bombState = 'dropped';
+        this.state.bombCarrierId = '';
+        this.state.bombX = victim.x;
+        this.state.bombY = 0;
+        this.state.bombZ = victim.z;
+        this.broadcast(ProtocolMessage.BOMB_EVENT, {
+          type: 'dropped',
+          playerId: victim.id,
+          playerName: victim.name,
+          x: victim.x,
+          y: 0,
+          z: victim.z,
+        });
+      }
+    }
+
     // Check round victory in Tactical mode
     if (this.state.gameMode === GameModeId.TACTICAL) {
       this.checkTacticalRoundElimination();
@@ -1037,7 +1286,12 @@ export class PulsefireRoom extends Room<PulsefireState> {
 
   private spawnPlayer(player: PlayerState) {
     const mapDef = MAP_REGISTRY[this.state.mapId as MapId] || MAP_REGISTRY[MapId.DEADLOCK];
-    const teamSpawns = mapDef.spawnPoints.filter(sp => sp.team === player.team);
+    // In Tactical Bomb Defusal, Attackers always spawn on 'alpha' side and Defenders on 'bravo' side
+    let spawnTeam = player.team;
+    if (this.state.gameMode === GameModeId.TACTICAL) {
+      spawnTeam = player.team === this.state.attackerTeam ? 'alpha' : 'bravo';
+    }
+    const teamSpawns = mapDef.spawnPoints.filter(sp => sp.team === spawnTeam);
     const candidateSpawns = teamSpawns.length > 0 ? teamSpawns : mapDef.spawnPoints;
     const spawn = candidateSpawns[Math.floor(Math.random() * candidateSpawns.length)] || { x: 0, y: 0, z: 0, yaw: 0 };
 
@@ -1124,6 +1378,16 @@ export class PulsefireRoom extends Room<PulsefireState> {
     });
 
     if (this.state.gameMode === GameModeId.TACTICAL) {
+      this.state.isHalftime = false;
+      this.state.attackerTeam = 'alpha';
+      this.state.defenderTeam = 'bravo';
+      // Solo player rule: if only 1 player in match, ensure their team is Attackers so they always get the bomb
+      if (this.state.players.size === 1) {
+        this.state.players.forEach((p) => {
+          this.state.attackerTeam = p.team === 'bravo' ? 'bravo' : 'alpha';
+          this.state.defenderTeam = this.state.attackerTeam === 'alpha' ? 'bravo' : 'alpha';
+        });
+      }
       this.startTacticalBuyPhase();
     } else {
       // Continuous FFA/TDM
@@ -1135,7 +1399,7 @@ export class PulsefireRoom extends Room<PulsefireState> {
   // Tactical Round Lifecycle
   private startTacticalBuyPhase() {
     this.state.roundPhase = 'buy_phase';
-    this.state.phaseTimeRemaining = 20; // 20s buy timer
+    this.state.phaseTimeRemaining = 30; // 30s buy timer
 
     // Clear active barriers, smokes, recovery fields & grenades from previous round
     this.state.barriers.clear();
@@ -1165,12 +1429,14 @@ export class PulsefireRoom extends Room<PulsefireState> {
       this.spawnPlayer(p);
     });
 
+    this.assignBombToAttacker();
+
     this.broadcast(ProtocolMessage.ROUND_PHASE_CHANGE, {
       phase: 'buy_phase',
       currentRound: this.state.currentRound,
       alphaRoundsWon: this.state.alphaRoundsWon,
       bravoRoundsWon: this.state.bravoRoundsWon,
-      timeRemaining: 20,
+      timeRemaining: 30,
     });
 
     if (this.roundTimerInterval) clearInterval(this.roundTimerInterval);
@@ -1200,10 +1466,128 @@ export class PulsefireRoom extends Room<PulsefireState> {
       this.state.phaseTimeRemaining--;
       if (this.state.phaseTimeRemaining <= 0) {
         clearInterval(this.roundTimerInterval);
-        // Time expired: Defending team (Alpha) wins by default
-        this.endTacticalRound('alpha', 'Time Expired - Alpha Defended Sector');
+        // Time expired without plant: Defending team wins
+        const defTeam = (this.state.defenderTeam === 'alpha' ? 'alpha' : 'bravo') as 'alpha' | 'bravo';
+        this.endTacticalRound(defTeam, 'Time Expired - Defenders Secured Sector');
       }
     }, 1000);
+  }
+
+  private assignBombToAttacker() {
+    this.state.bombSite = '';
+    this.state.bombTimeRemaining = 0;
+    this.state.plantProgress = 0;
+    this.state.defuseProgress = 0;
+    this.state.plantingPlayerId = '';
+    this.state.defusingPlayerId = '';
+    this.plantStartPos = null;
+    this.plantingSiteId = '';
+    this.defuseStartPos = null;
+
+    const candidates: PlayerState[] = [];
+    this.state.players.forEach((p) => {
+      if (!p.isDead && p.team === this.state.attackerTeam) {
+        candidates.push(p);
+      }
+    });
+
+    if (candidates.length === 0 && this.state.players.size === 1) {
+      // Solo player fallback: assign solo player to attackerTeam
+      this.state.players.forEach((p) => {
+        this.state.attackerTeam = p.team === 'bravo' ? 'bravo' : 'alpha';
+        this.state.defenderTeam = this.state.attackerTeam === 'alpha' ? 'bravo' : 'alpha';
+        candidates.push(p);
+      });
+    }
+
+    if (candidates.length > 0) {
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      this.state.bombState = 'carried';
+      this.state.bombCarrierId = chosen.id;
+      this.state.bombX = chosen.x;
+      this.state.bombY = chosen.y;
+      this.state.bombZ = chosen.z;
+      this.broadcast(ProtocolMessage.BOMB_EVENT, {
+        type: 'assigned',
+        playerId: chosen.id,
+        playerName: chosen.name,
+        attackerTeam: this.state.attackerTeam,
+      });
+    } else {
+      this.state.bombState = 'none';
+      this.state.bombCarrierId = '';
+    }
+  }
+
+  private completeBombPlant(planter: PlayerState, siteId: 'A' | 'B') {
+    if (this.roundTimerInterval) clearInterval(this.roundTimerInterval);
+    this.state.bombState = 'planted';
+    this.state.roundPhase = 'bomb_planted';
+    this.state.bombCarrierId = '';
+    this.state.plantingPlayerId = '';
+    this.state.plantProgress = 0;
+    this.plantingSiteId = '';
+    this.plantStartPos = null;
+    this.state.bombSite = siteId;
+    this.state.bombX = planter.x;
+    this.state.bombY = 0;
+    this.state.bombZ = planter.z;
+    this.state.bombTimeRemaining = 40;
+    this.state.phaseTimeRemaining = 40;
+    planter.credits = Math.min(9000, planter.credits + 300);
+
+    this.broadcast(ProtocolMessage.BOMB_EVENT, {
+      type: 'planted',
+      playerId: planter.id,
+      playerName: planter.name,
+      site: siteId,
+      x: planter.x,
+      y: 0,
+      z: planter.z,
+    });
+
+    this.roundTimerInterval = setInterval(() => {
+      if (this.state.bombState !== 'planted') {
+        clearInterval(this.roundTimerInterval);
+        return;
+      }
+      this.state.bombTimeRemaining--;
+      this.state.phaseTimeRemaining = this.state.bombTimeRemaining;
+      if (this.state.bombTimeRemaining <= 0) {
+        clearInterval(this.roundTimerInterval);
+        this.state.bombState = 'exploded';
+        this.state.roundPhase = 'bomb_exploded';
+        this.broadcast(ProtocolMessage.BOMB_EVENT, {
+          type: 'exploded',
+          site: siteId,
+          x: this.state.bombX,
+          y: 0,
+          z: this.state.bombZ,
+        });
+        const atkTeam = (this.state.attackerTeam === 'alpha' ? 'alpha' : 'bravo') as 'alpha' | 'bravo';
+        this.endTacticalRound(atkTeam, `Bomb Detonated at Site ${siteId} - Attackers Win`);
+      }
+    }, 1000);
+  }
+
+  private completeBombDefuse(defuser: PlayerState) {
+    if (this.roundTimerInterval) clearInterval(this.roundTimerInterval);
+    this.state.bombState = 'defused';
+    this.state.roundPhase = 'bomb_defused';
+    this.state.defusingPlayerId = '';
+    this.state.defuseProgress = 0;
+    this.defuseStartPos = null;
+    defuser.credits = Math.min(9000, defuser.credits + 300);
+
+    this.broadcast(ProtocolMessage.BOMB_EVENT, {
+      type: 'defused',
+      playerId: defuser.id,
+      playerName: defuser.name,
+      site: (this.state.bombSite as 'A' | 'B') || 'A',
+    });
+
+    const defTeam = (this.state.defenderTeam === 'alpha' ? 'alpha' : 'bravo') as 'alpha' | 'bravo';
+    this.endTacticalRound(defTeam, 'Bomb Defused - Defenders Win');
   }
 
   private checkTacticalRoundElimination() {
@@ -1217,17 +1601,41 @@ export class PulsefireRoom extends Room<PulsefireState> {
       }
     });
 
-    if (alphaAlive === 0 && bravoAlive > 0) {
-      this.endTacticalRound('bravo', 'Bravo Eliminated Enemy Squad');
-    } else if (bravoAlive === 0 && alphaAlive > 0) {
-      this.endTacticalRound('alpha', 'Alpha Eliminated Enemy Squad');
+    const atkAlive = this.state.attackerTeam === 'alpha' ? alphaAlive : bravoAlive;
+    const defAlive = this.state.defenderTeam === 'alpha' ? alphaAlive : bravoAlive;
+    const atkTeam = (this.state.attackerTeam === 'alpha' ? 'alpha' : 'bravo') as 'alpha' | 'bravo';
+    const defTeam = (this.state.defenderTeam === 'alpha' ? 'alpha' : 'bravo') as 'alpha' | 'bravo';
+
+    if (this.state.bombState === 'planted') {
+      // After plant, attackers win only if all defenders are eliminated; defenders must defuse even if attackers die
+      if (defAlive === 0 && atkAlive >= 0 && (alphaAlive > 0 || bravoAlive > 0)) {
+        this.endTacticalRound(atkTeam, 'Attackers Eliminated All Defenders');
+      }
+      return;
+    }
+
+    if (atkAlive === 0 && defAlive > 0) {
+      this.endTacticalRound(defTeam, 'Defenders Eliminated Attacking Squad');
+    } else if (defAlive === 0 && atkAlive > 0) {
+      this.endTacticalRound(atkTeam, 'Attackers Eliminated Defending Squad');
     }
   }
 
   private endTacticalRound(winningTeam: 'alpha' | 'bravo', reason: string) {
+    if (
+      this.state.roundPhase === 'round_end' ||
+      this.state.roundPhase === 'halftime' ||
+      this.state.roundPhase === 'match_ended'
+    ) {
+      return; // Prevent duplicate round end
+    }
     if (this.roundTimerInterval) clearInterval(this.roundTimerInterval);
     this.state.roundPhase = 'round_end';
     this.state.phaseTimeRemaining = 6;
+    this.state.plantingPlayerId = '';
+    this.state.defusingPlayerId = '';
+    this.state.plantProgress = 0;
+    this.state.defuseProgress = 0;
 
     if (winningTeam === 'alpha') {
       this.state.alphaRoundsWon += 1;
@@ -1266,6 +1674,55 @@ export class PulsefireRoom extends Room<PulsefireState> {
       this.state.winningTeam = 'bravo';
       this.state.winnerName = 'Bravo Vanguard';
       this.endMatch();
+      return;
+    }
+
+    // Check Halftime Side Switching
+    const modeDef = GAME_MODE_REGISTRY[this.state.gameMode as GameModeId];
+    const halftimeRound = modeDef?.halftimeRound || 6;
+    const roundsPlayed = this.state.alphaRoundsWon + this.state.bravoRoundsWon;
+
+    if (roundsPlayed === halftimeRound) {
+      setTimeout(() => {
+        if (this.state.matchStatus !== 'in_progress') return;
+        this.state.isHalftime = true;
+        this.state.roundPhase = 'halftime';
+        this.state.phaseTimeRemaining = 5;
+
+        // Swap Attackers <-> Defenders
+        const prevAtk = this.state.attackerTeam;
+        this.state.attackerTeam = this.state.defenderTeam;
+        this.state.defenderTeam = prevAtk;
+
+        // Reset economy and gear for second half
+        const sidearm = WEAPON_REGISTRY[WeaponId.SIDEARM];
+        this.state.players.forEach((p) => {
+          p.credits = 800;
+          p.armor = 0;
+          p.primaryWeapon = '';
+          p.fragGrenades = 0;
+          p.flashGrenades = 0;
+          p.smokeGrenades = 0;
+          p.currentWeapon = sidearm.id;
+          p.ammo = sidearm.magazineSize;
+          p.reserveAmmo = sidearm.defaultReserveAmmo;
+          p.loadoutAmmo = { [sidearm.id]: { ammo: p.ammo, reserveAmmo: p.reserveAmmo } };
+        });
+
+        this.broadcast(ProtocolMessage.BOMB_EVENT, {
+          type: 'halftime',
+          attackerTeam: this.state.attackerTeam,
+          defenderTeam: this.state.defenderTeam,
+        });
+
+        setTimeout(() => {
+          if (this.state.matchStatus === 'in_progress') {
+            this.state.isHalftime = false;
+            this.state.currentRound += 1;
+            this.startTacticalBuyPhase();
+          }
+        }, 5000);
+      }, 4500);
       return;
     }
 

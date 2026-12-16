@@ -11,11 +11,18 @@ export declare enum ProtocolMessage {
     SELECT_CHARACTER = "select_character",
     USE_ABILITY = "use_ability",
     THROW_GRENADE = "throw_grenade",
+    BOMB_PLANT_START = "bomb_plant_start",
+    BOMB_PLANT_CANCEL = "bomb_plant_cancel",
+    BOMB_DEFUSE_START = "bomb_defuse_start",
+    BOMB_DEFUSE_CANCEL = "bomb_defuse_cancel",
     WEAPON_FIRED = "weapon_fired",
     ABILITY_ACTIVATED = "ability_activated",
     ABILITY_EFFECT_SPAWNED = "ability_effect_spawned",
     GRENADE_DETONATED = "grenade_detonated",
     PLAYER_FLASHED = "player_flashed",
+    RADAR_PING = "radar_ping",
+    SIGNAL_JAMMED = "signal_jammed",
+    BOMB_EVENT = "bomb_event",
     KILL_FEED = "kill_feed",
     HIT_NOTIFICATION = "hit_notification",
     DAMAGE_RECEIVED = "damage_received",
@@ -200,4 +207,41 @@ export interface ProjectileExplodedPayload {
         z: number;
     };
     radius: number;
+}
+export interface RadarPingPayload {
+    origin: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    radius: number;
+    duration: number;
+    targets: Array<{
+        id: string;
+        name: string;
+        team: string;
+        x: number;
+        y: number;
+        z: number;
+    }>;
+}
+export interface SignalJammedPayload {
+    origin: {
+        x: number;
+        y: number;
+        z: number;
+    };
+    radius: number;
+    duration: number;
+}
+export interface BombEventPayload {
+    type: 'assigned' | 'dropped' | 'picked_up' | 'planted' | 'defused' | 'exploded' | 'halftime';
+    playerId?: string;
+    playerName?: string;
+    site?: 'A' | 'B';
+    attackerTeam?: string;
+    defenderTeam?: string;
+    x?: number;
+    y?: number;
+    z?: number;
 }

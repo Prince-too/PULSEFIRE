@@ -55,6 +55,12 @@ exports.MAP_REGISTRY = {
             // Mid Cover Barriers (keeps x=-8 clear for lanes)
             { name: 'Mid Vent Cover West', x: -14, y: 1.6, z: 4, sizeX: 5.5, sizeY: 3.2, sizeZ: 1.6, color: '#94a3b8', accentColor: '#38bdf8', isCover: true },
             { name: 'Mid Control Cover East', x: 14, y: 1.6, z: -4, sizeX: 5.5, sizeY: 3.2, sizeZ: 1.6, color: '#94a3b8', accentColor: '#f97316', isCover: true },
+            { name: 'Site A Reactor Crate', x: 20, y: 1.1, z: -4.5, sizeX: 3.0, sizeY: 2.2, sizeZ: 2.4, color: '#64748b', accentColor: '#f97316', isCover: true },
+            { name: 'Site B Cargo Crate', x: -20, y: 1.1, z: 4.5, sizeX: 3.0, sizeY: 2.2, sizeZ: 2.4, color: '#64748b', accentColor: '#38bdf8', isCover: true },
+        ],
+        bombSites: [
+            { id: 'A', name: 'Reactor Site A', x: 20, y: 0, z: 0, radius: 6.0 },
+            { id: 'B', name: 'Cargo Site B', x: -20, y: 0, z: 0, radius: 6.0 },
         ],
     },
     // 2. MONSOON: Stormy Coastal Research Facility (Slate-Teal Sky, Wet Concrete, Hazard Yellow)
@@ -101,6 +107,12 @@ exports.MAP_REGISTRY = {
             // Floodgate Cover Barriers
             { name: 'Floodgate Console West', x: -9, y: 1.2, z: 0, sizeX: 2.0, sizeY: 2.4, sizeZ: 5.5, color: '#0d9488', accentColor: '#2dd4bf', isCover: true },
             { name: 'Floodgate Console East', x: 9, y: 1.2, z: 0, sizeX: 2.0, sizeY: 2.4, sizeZ: 5.5, color: '#0d9488', accentColor: '#eab308', isCover: true },
+            { name: 'Site A Storm Bulkhead', x: 5.5, y: 1.2, z: -16, sizeX: 2.2, sizeY: 2.4, sizeZ: 4.0, color: '#3b667a', accentColor: '#2dd4bf', isCover: true },
+            { name: 'Site B Turbine Crate', x: -5.5, y: 1.2, z: 16, sizeX: 2.2, sizeY: 2.4, sizeZ: 4.0, color: '#3b667a', accentColor: '#eab308', isCover: true },
+        ],
+        bombSites: [
+            { id: 'A', name: 'North Spillway A', x: 0, y: 0, z: -16, radius: 6.0 },
+            { id: 'B', name: 'South Turbine B', x: 0, y: 0, z: 16, radius: 6.0 },
         ],
     },
     // 3. DUSTLINE: Desert Research Base (Golden-Hour Sky, Sandstone, Rust, Orange)
@@ -148,6 +160,12 @@ exports.MAP_REGISTRY = {
             { name: 'Launchpad Crate East', x: 14, y: 1.6, z: -16, sizeX: 3.2, sizeY: 3.2, sizeZ: 7.0, color: '#d97706', accentColor: '#f97316', isCover: true },
             { name: 'Sandbag Barricade A', x: 12, y: 0.8, z: 12, sizeX: 6.0, sizeY: 1.6, sizeZ: 1.5, color: '#ca8a04', isCover: true },
             { name: 'Sandbag Barricade B', x: -12, y: 0.8, z: -12, sizeX: 6.0, sizeY: 1.6, sizeZ: 1.5, color: '#ca8a04', isCover: true },
+            { name: 'Site A Radar Crate', x: 24, y: 1.1, z: 12, sizeX: 3.4, sizeY: 2.2, sizeZ: 2.6, color: '#b45309', accentColor: '#f97316', isCover: true },
+            { name: 'Site B Hangar Crate', x: -24, y: 1.1, z: -12, sizeX: 3.4, sizeY: 2.2, sizeZ: 2.6, color: '#92400e', accentColor: '#f59e0b', isCover: true },
+        ],
+        bombSites: [
+            { id: 'A', name: 'Launchpad Site A', x: 24, y: 0, z: 6, radius: 6.0 },
+            { id: 'B', name: 'Hangar Site B', x: -24, y: 0, z: -6, radius: 6.0 },
         ],
     },
     // 4. UNDERCURRENT: Underground Transit Hub (Metro Concrete, Teal & Magenta Lights)
@@ -195,6 +213,12 @@ exports.MAP_REGISTRY = {
             // Platform Ticket Kiosks & Utility Crates
             { name: 'Platform Crate West', x: -16, y: 1.3, z: 12, sizeX: 4.5, sizeY: 2.6, sizeZ: 3.5, color: '#64748b', accentColor: '#00f0ff', isCover: true },
             { name: 'Platform Crate East', x: 16, y: 1.3, z: -12, sizeX: 4.5, sizeY: 2.6, sizeZ: 3.5, color: '#64748b', accentColor: '#ec4899', isCover: true },
+            { name: 'Site A Kiosk Cover', x: 6, y: 1.1, z: -18, sizeX: 2.5, sizeY: 2.2, sizeZ: 3.5, color: '#475569', accentColor: '#00f0ff', isCover: true },
+            { name: 'Site B Kiosk Cover', x: -6, y: 1.1, z: 18, sizeX: 2.5, sizeY: 2.2, sizeZ: 3.5, color: '#475569', accentColor: '#ec4899', isCover: true },
+        ],
+        bombSites: [
+            { id: 'A', name: 'North Control A', x: 0, y: 0, z: -18, radius: 6.0 },
+            { id: 'B', name: 'South Depot B', x: 0, y: 0, z: 18, radius: 6.0 },
         ],
     },
 };

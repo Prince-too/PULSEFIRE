@@ -9,6 +9,7 @@ import { GameModeId, GAME_MODE_REGISTRY } from '../../../../shared/src/gameModes
 import { MapId, MAP_REGISTRY } from '../../../../shared/src/maps';
 import { CharacterId, CHARACTER_REGISTRY } from '../../../../shared/src/characters';
 import { Users, Copy, Check, Play, ShieldAlert, ArrowLeft, Send, Zap, Shield } from 'lucide-react';
+import { OperatorPreviewCanvas } from './OperatorPreviewCanvas';
 
 interface LobbyViewProps {
   onLeave: () => void;
@@ -203,11 +204,26 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
 
         {/* Right 6 Columns: Operator Selection & Chat */}
         <div className="col-span-6 flex flex-col gap-4 overflow-hidden">
-          {/* Operator Character Selection */}
-          <div className="bg-arcade-darker/90 border border-slate-800 rounded-lg p-4 flex flex-col gap-2">
+          {/* Operator Character Selection + 3D Preview */}
+          <div className="bg-arcade-darker/90 border border-slate-800 rounded-lg p-4 flex flex-col gap-3">
             <h3 className="text-xs font-extrabold uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
               <Zap size={14} /> SELECT YOUR TACTICAL OPERATOR
             </h3>
+
+            <div className="relative">
+              <OperatorPreviewCanvas characterId={selectedCharacterId} />
+              <div className="absolute bottom-2.5 left-3 pointer-events-none">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 block">
+                  {(CHARACTER_REGISTRY[selectedCharacterId as CharacterId] || CHARACTER_REGISTRY[CharacterId.SCOUT]).role}
+                </span>
+                <span className="text-lg font-black text-white leading-tight block">
+                  {(CHARACTER_REGISTRY[selectedCharacterId as CharacterId] || CHARACTER_REGISTRY[CharacterId.SCOUT]).name}
+                </span>
+                <span className="text-[10px] text-amber-300 font-bold">
+                  {(CHARACTER_REGISTRY[selectedCharacterId as CharacterId] || CHARACTER_REGISTRY[CharacterId.SCOUT]).ability.name} · E
+                </span>
+              </div>
+            </div>
 
             <div className="grid grid-cols-3 gap-2">
               {Object.values(CHARACTER_REGISTRY).map((c) => {
@@ -216,13 +232,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
                 return (
                   <button
                     key={c.id}
+                    data-testid={`select-char-${c.id}`}
                     onClick={() => handleSelectCharacter(c.id)}
-                    className={`p-2.5 rounded-lg border text-left flex flex-col justify-between transition-all ${
+                    className={`p-2 rounded-lg border text-left flex flex-col justify-between transition-all overflow-hidden ${
                       isSelected
                         ? 'border-cyan-400 bg-cyan-500/20 shadow-glow-cyan text-cyan-200'
                         : 'border-slate-800 bg-slate-900/90 hover:border-slate-700 text-slate-300'
                     }`}
                   >
+                    <div className="w-full h-12 rounded mb-1.5 overflow-hidden bg-slate-950 border border-slate-800/80">
+                      <img
+                        src={`/concepts/${c.id}.png`}
+                        alt={c.name}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </div>
                     <div>
                       <div className="flex items-center justify-between">
                         <span className="font-extrabold text-xs">{c.name}</span>
@@ -234,12 +258,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ onLeave }) => {
                       <span className="text-[10px] text-slate-400 block">{c.role}</span>
                     </div>
 
-                    <div className="mt-2 pt-1 border-t border-slate-800/80">
+                    <div className="mt-1.5 pt-1 border-t border-slate-800/80">
                       <span className="text-[10px] font-bold text-amber-300 flex items-center gap-1">
                         <Zap size={10} /> [E] {c.ability.name}
-                      </span>
-                      <span className="text-[9px] text-slate-500 line-clamp-1 mt-0.5">
-                        {c.ability.tagline}
                       </span>
                     </div>
                   </button>

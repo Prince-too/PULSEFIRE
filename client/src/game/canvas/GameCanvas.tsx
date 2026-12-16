@@ -64,7 +64,7 @@ export const GameCanvas: React.FC = () => {
     const interval = setInterval(() => {
       const now = Date.now();
       setTracers((prev) => {
-        const next = prev.filter((t) => now - t.createdAt < 260);
+        const next = prev.filter((t) => now - t.createdAt < 340);
         return next.length === prev.length ? prev : next;
       });
       setImpactMarks((prev) => {
@@ -147,8 +147,8 @@ export const GameCanvas: React.FC = () => {
           intensity={2.2}
           color={mapDef.sunColor}
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
+          shadow-mapSize-width={512}
+          shadow-mapSize-height={512}
           shadow-camera-near={0.5}
           shadow-camera-far={160}
           shadow-camera-left={-60}

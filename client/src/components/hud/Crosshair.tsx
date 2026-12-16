@@ -8,14 +8,16 @@ export const Crosshair: React.FC = () => {
   const crosshairSize = useGameStore((s) => s.crosshairSize);
   const isDead = useGameStore((s) => s.isDead);
   const matchStatus = useGameStore((s) => s.matchStatus);
+  const jamEndTime = useGameStore((s) => s.jamEndTime);
 
   if (isDead || matchStatus !== 'in_progress') return null;
 
+  const isJammed = Date.now() < jamEndTime;
   const gap = 5;
   const thickness = 2;
 
   return (
-    <div className="pointer-events-none fixed inset-0 flex items-center justify-center z-30">
+    <div className={`pointer-events-none fixed inset-0 flex items-center justify-center z-30 ${isJammed ? 'opacity-15 blur-[2px]' : ''}`}>
       <div className="relative">
         {/* Center dot */}
         <div

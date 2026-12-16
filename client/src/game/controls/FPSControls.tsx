@@ -8,6 +8,63 @@ import { colyseusManager } from '../network/ColyseusManager';
 import { soundEngine } from '../audio/soundEngine';
 import { WeaponModel } from '../weapons/WeaponModel';
 import { WeaponId, WEAPON_REGISTRY } from '../../../../shared/src/weapons';
+import { MAP_REGISTRY, MapId } from '../../../../shared/src/maps';
+
+function raycastMapDistance(
+  origin: THREE.Vector3,
+  dir: THREE.Vector3,
+  maxDist: number,
+  mapId: MapId
+): number {
+  let closest = maxDist;
+  if (dir.y < -0.0001 && origin.y > 0) {
+    const tFloor = -origin.y / dir.y;
+    if (tFloor > 0 && tFloor < closest) closest = tFloor;
+  }
+  const mapDef = MAP_REGISTRY[mapId] || MAP_REGISTRY[MapId.DEADLOCK];
+  for (const obs of mapDef.obstacles) {
+    const minX = obs.x - obs.sizeX / 2;
+    const maxX = obs.x + obs.sizeX / 2;
+    const minY = obs.y - obs.sizeY / 2;
+    const maxY = obs.y + obs.sizeY / 2;
+    const minZ = obs.z - obs.sizeZ / 2;
+    const maxZ = obs.z + obs.sizeZ / 2;
+    let tmin = 0;
+    let tmax = closest;
+    const axes: [number, number, number, number][] = [
+      [origin.x, dir.x, minX, maxX],
+      [origin.y, dir.y, minY, maxY],
+      [origin.z, dir.z, minZ, maxZ],
+    ];
+    let hit = true;
+    for (const [o, d, bmin, bmax] of axes) {
+      if (Math.abs(d) < 1e-6) {
+        if (o < bmin || o > bmax) {
+          hit = false;
+          break;
+        }
+      } else {
+        let t1 = (bmin - o) / d;
+        let t2 = (bmax - o) / d;
+        if (t1 > t2) {
+          const tmp = t1;
+          t1 = t2;
+          t2 = tmp;
+        }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) {
+          hit = false;
+          break;
+        }
+      }
+    }
+    if (hit && tmin > 0.05 && tmin < closest) {
+      closest = tmin;
+    }
+  }
+  return closest;
+}
 
 interface FPSControlsProps {
   onFireTracer?: (start: THREE.Vector3, end: THREE.Vector3, color: string) => void;
@@ -42,6 +99,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
   const recoilPitchKickRef = useRef(0);
   const recoilYawKickRef = useRef(0);
   const [isFiringVisual, setIsFiringVisual] = useState(false);
+  const [isThrowingVisual, setIsThrowingVisual] = useState(false);
 
   // Locomotion & bobbing
   const bobTimerRef = useRef(0);
@@ -92,6 +150,8 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
               { x: camera.position.x, y: camera.position.y - 0.1, z: camera.position.z },
               { x: dir.x, y: dir.y, z: dir.z }
             );
+            setIsThrowingVisual(true);
+            setTimeout(() => setIsThrowingVisual(false), 240);
             store.setActiveGrenade(null);
             return;
           }
@@ -213,7 +273,18 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
               { x: camera.position.x, y: camera.position.y - 0.1, z: camera.position.z },
               { x: dir.x, y: dir.y, z: dir.z }
             );
+            setIsThrowingVisual(true);
+            setTimeout(() => setIsThrowingVisual(false), 240);
             store.setActiveGrenade(null);
+          }
+        }
+      } else if (e.code === 'KeyF' && !e.repeat) {
+        const store = useGameStore.getState();
+        if (!store.isDead && store.matchStatus === 'in_progress') {
+          if (store.bombState === 'carried' && store.bombCarrierId === colyseusManager.room?.sessionId) {
+            colyseusManager.sendBombPlantStart();
+          } else if (store.bombState === 'planted') {
+            colyseusManager.sendBombDefuseStart();
           }
         }
       }
@@ -221,6 +292,11 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
 
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current[e.code] = false;
+
+      if (e.code === 'KeyF') {
+        colyseusManager.sendBombPlantCancel();
+        colyseusManager.sendBombDefuseCancel();
+      }
 
       if (e.code === 'Tab') {
         e.preventDefault();
@@ -399,11 +475,14 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
           }
         );
 
-        // Spawn local tracer effect from weapon muzzle offset
+        // Spawn local tracer effect from weapon muzzle offset clamped to wall/floor
         if (onFireTracer) {
+          const mapId = useGameStore.getState().mapId;
+          const maxVisDist = Math.min(weaponDef.range, 80);
+          const hitDist = raycastMapDistance(camera.position, dir, maxVisDist, mapId);
           const muzzleOffset = new THREE.Vector3(0.24, -0.18, -0.65).applyQuaternion(camera.quaternion);
           const tracerStart = camera.position.clone().add(muzzleOffset);
-          const tracerEnd = camera.position.clone().add(dir.clone().multiplyScalar(Math.min(weaponDef.range, 60)));
+          const tracerEnd = camera.position.clone().add(dir.clone().multiplyScalar(Math.max(0.5, hitDist - 0.05)));
           onFireTracer(tracerStart, tracerEnd, weaponDef.visual.tracerColor);
         }
 
@@ -426,6 +505,7 @@ export const FPSControls: React.FC<FPSControlsProps> = ({ onFireTracer }) => {
           activeGrenade={activeGrenade}
           isFiring={isFiringVisual}
           isReloading={isReloading}
+          isThrowing={isThrowingVisual}
           recoilOffset={recoilOffsetRef}
         />
       </primitive>

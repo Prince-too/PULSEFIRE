@@ -12,6 +12,7 @@ interface WeaponModelProps {
   activeGrenade?: 'frag' | 'flash' | 'smoke' | null;
   isFiring: boolean;
   isReloading: boolean;
+  isThrowing?: boolean;
   recoilOffset: number | React.MutableRefObject<number>; // 0 to 1 kickback
 }
 
@@ -20,12 +21,14 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
   activeGrenade = null,
   isFiring,
   isReloading,
+  isThrowing = false,
   recoilOffset,
 }) => {
   const groupRef = useRef<THREE.Group>(null);
   const flashRef = useRef<THREE.PointLight>(null);
   const muzzleMeshRef = useRef<THREE.Group>(null);
   const equipOffsetRef = useRef(0.28);
+  const throwOffsetRef = useRef(0);
 
   const characterId = useGameStore((s) => s.characterId);
   const charDef = CHARACTER_REGISTRY[characterId as CharacterId] || CHARACTER_REGISTRY[CharacterId.SCOUT];
@@ -36,18 +39,25 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
     equipOffsetRef.current = 0.28;
   }, [weaponId, activeGrenade]);
 
+  useEffect(() => {
+    if (isThrowing) {
+      throwOffsetRef.current = 1;
+    }
+  }, [isThrowing]);
+
   useFrame((state, delta) => {
     if (!groupRef.current) return;
 
     const recoilVal = typeof recoilOffset === 'number' ? recoilOffset : recoilOffset?.current || 0;
     equipOffsetRef.current = THREE.MathUtils.lerp(equipOffsetRef.current, 0, Math.min(1, delta * 14));
+    throwOffsetRef.current = THREE.MathUtils.lerp(throwOffsetRef.current, 0, Math.min(1, delta * 11));
 
     // Base resting position on screen (lower right) + gentle idle sway
     const t = state.clock.getElapsedTime();
     let targetX = 0.29 + Math.cos(t * 1.4) * 0.003;
-    let targetY = -0.25 - equipOffsetRef.current + Math.sin(t * 2.1) * 0.003;
-    let targetZ = -0.5 + recoilVal * 0.12;
-    let rotX = recoilVal * 0.28 - equipOffsetRef.current * 1.2;
+    let targetY = -0.25 - equipOffsetRef.current + Math.sin(t * 2.1) * 0.003 + throwOffsetRef.current * 0.09;
+    let targetZ = -0.5 + recoilVal * 0.12 - throwOffsetRef.current * 0.22;
+    let rotX = recoilVal * 0.28 - equipOffsetRef.current * 1.2 - throwOffsetRef.current * 0.65;
     let rotY = 0;
     let rotZ = 0;
 
@@ -141,23 +151,79 @@ export const WeaponModel: React.FC<WeaponModelProps> = ({
       </group>
 
       {/* ========================================================= */}
-      {/* 0. HELD GRENADE (When Frag / Flash / Smoke equipped)      */}
+      {/* 0. HELD GRENADES (Detailed Frag, Smoke & Flash Models)    */}
       {/* ========================================================= */}
-      {activeGrenade && (
+      {activeGrenade === 'frag' && (
         <group position={[0, 0.02, -0.06]} rotation={[0.2, 0, 0.15]}>
+          {/* Segmented Fragmentation Body */}
           <mesh>
-            <cylinderGeometry args={[0.045, 0.045, 0.12, 12]} />
-            <meshStandardMaterial color="#475569" metalness={0.3} roughness={0.45} />
+            <sphereGeometry args={[0.052, 12, 10]} />
+            <meshStandardMaterial color="#3f4a3c" roughness={0.65} metalness={0.25} />
           </mesh>
-          <mesh position={[0, 0.015, 0]}>
-            <cylinderGeometry args={[0.048, 0.048, 0.032, 12]} />
-            <meshBasicMaterial
-              color={activeGrenade === 'flash' ? '#00f0ff' : activeGrenade === 'smoke' ? '#a855f7' : '#ef4444'}
-            />
+          <mesh>
+            <cylinderGeometry args={[0.055, 0.055, 0.022, 12]} />
+            <meshBasicMaterial color="#ef4444" />
           </mesh>
-          <mesh position={[0, 0.075, 0]}>
-            <boxGeometry args={[0.035, 0.035, 0.035]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.4} />
+          {/* Fuse Collar */}
+          <mesh position={[0, 0.06, 0]}>
+            <cylinderGeometry args={[0.022, 0.026, 0.032, 10]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.3} />
+          </mesh>
+          {/* Safety Lever (Spoon) */}
+          <mesh position={[0.035, 0.035, 0]} rotation={[0, 0, -0.25]}>
+            <boxGeometry args={[0.012, 0.08, 0.024]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.25} />
+          </mesh>
+          {/* Pull-Pin Ring */}
+          <mesh position={[-0.032, 0.068, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.018, 0.0035, 8, 16]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+          </mesh>
+        </group>
+      )}
+      {activeGrenade === 'smoke' && (
+        <group position={[0, 0.02, -0.06]} rotation={[0.2, 0, 0.15]}>
+          {/* Tall Pressurized Smoke Canister */}
+          <mesh>
+            <cylinderGeometry args={[0.044, 0.044, 0.14, 12]} />
+            <meshStandardMaterial color="#475569" metalness={0.35} roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.02, 0]}>
+            <cylinderGeometry args={[0.047, 0.047, 0.035, 12]} />
+            <meshBasicMaterial color="#a855f7" />
+          </mesh>
+          <mesh position={[0, 0.078, 0]}>
+            <cylinderGeometry args={[0.024, 0.038, 0.022, 12]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.5} />
+          </mesh>
+          <mesh position={[-0.028, 0.082, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.016, 0.003, 8, 16]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.8} />
+          </mesh>
+        </group>
+      )}
+      {activeGrenade === 'flash' && (
+        <group position={[0, 0.02, -0.06]} rotation={[0.2, 0, 0.15]}>
+          {/* Perforated Stun Flashbang Body */}
+          <mesh>
+            <cylinderGeometry args={[0.042, 0.042, 0.125, 12]} />
+            <meshStandardMaterial color="#334155" metalness={0.45} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.012, 0]}>
+            <cylinderGeometry args={[0.045, 0.045, 0.03, 12]} />
+            <meshBasicMaterial color="#00f0ff" />
+          </mesh>
+          <mesh position={[0, -0.03, 0]}>
+            <cylinderGeometry args={[0.045, 0.045, 0.016, 12]} />
+            <meshBasicMaterial color="#00f0ff" />
+          </mesh>
+          <mesh position={[0, 0.074, 0]}>
+            <boxGeometry args={[0.036, 0.026, 0.036]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.6} />
+          </mesh>
+          <mesh position={[-0.028, 0.076, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.016, 0.003, 8, 16]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.8} />
           </mesh>
         </group>
       )}

@@ -57,6 +57,10 @@ export class PlayerState extends Schema {
   reloadEndTime: number = 0;
   respawnTime: number = 0;
   abilityReadyTime: number = 0;
+  dashEndTime: number = 0;
+  dashVx: number = 0;
+  dashVz: number = 0;
+  jammedUntil: number = 0;
 
   // Persistent weapon ammo per loadout to prevent ammo duplication on weapon switch
   loadoutAmmo: Record<string, { ammo: number; reserveAmmo: number }> = {};

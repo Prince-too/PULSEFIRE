@@ -24,6 +24,14 @@ export interface MapObstacle {
     accentColor?: string;
     isCover?: boolean;
 }
+export interface BombSiteDef {
+    id: 'A' | 'B';
+    name: string;
+    x: number;
+    y: number;
+    z: number;
+    radius: number;
+}
 export interface MapDef {
     id: MapId;
     name: string;
@@ -40,6 +48,7 @@ export interface MapDef {
     groundSize: [number, number];
     gravity: number;
     spawnPoints: SpawnPoint[];
+    bombSites?: BombSiteDef[];
     obstacles: MapObstacle[];
     jumpPads?: Array<{
         x: number;

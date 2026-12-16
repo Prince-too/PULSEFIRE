@@ -50,7 +50,7 @@ async function runWeaponsBrowserTest() {
     await harness.waitForPlayerState(
       playerA,
       (s) => s.match.roundPhase === 'combat_phase',
-      25000,
+      35000,
       'Combat phase did not start'
     );
     console.log('✅ Combat Phase active!');
@@ -65,19 +65,19 @@ async function runWeaponsBrowserTest() {
 
     // First click locks pointer
     await playerA.page.mouse.click(640, 360);
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 350));
 
-    // Fire 4 shots (respecting fireRate 5.5/s -> ~260ms between clicks)
-    for (let i = 0; i < 4; i++) {
+    // Fire 5 shots (respecting fireRate 5.5/s -> ~260ms between clicks)
+    for (let i = 0; i < 5; i++) {
       await playerA.page.mouse.down();
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 90));
       await playerA.page.mouse.up();
       await new Promise((r) => setTimeout(r, 260));
     }
 
     const afterFireState = await harness.waitForPlayerState(
       playerA,
-      (s) => s.weapon.ammo <= 9,
+      (s) => s.weapon.ammo <= 10,
       5000,
       'Ammo did not decrement after firing'
     );

@@ -12,13 +12,29 @@ export class PulsefireState extends Schema {
   @type('string') mapId: string = 'deadlock';
   @type('string') gameMode: string = 'tactical';
 
-  // Tactical Round System: 'waiting' | 'buy_phase' | 'combat_phase' | 'round_end' | 'match_ended'
+  // Tactical Round System: 'waiting' | 'buy_phase' | 'combat_phase' | 'bomb_planted' | 'bomb_defused' | 'bomb_exploded' | 'round_end' | 'halftime' | 'match_ended'
   @type('string') roundPhase: string = 'waiting';
   @type('number') currentRound: number = 1;
   @type('number') roundsToWin: number = 7;
   @type('number') alphaRoundsWon: number = 0;
   @type('number') bravoRoundsWon: number = 0;
   @type('number') phaseTimeRemaining: number = 0;
+  @type('boolean') isHalftime: boolean = false;
+
+  // Competitive Attack/Defend & Bomb Defusal State
+  @type('string') attackerTeam: string = 'alpha';
+  @type('string') defenderTeam: string = 'bravo';
+  @type('string') bombState: string = 'none'; // 'none' | 'carried' | 'dropped' | 'planted' | 'defused' | 'exploded'
+  @type('string') bombCarrierId: string = '';
+  @type('string') bombSite: string = ''; // '' | 'A' | 'B'
+  @type('number') bombX: number = 0;
+  @type('number') bombY: number = 0;
+  @type('number') bombZ: number = 0;
+  @type('number') bombTimeRemaining: number = 0;
+  @type('number') plantProgress: number = 0;
+  @type('number') defuseProgress: number = 0;
+  @type('string') plantingPlayerId: string = '';
+  @type('string') defusingPlayerId: string = '';
 
   // Config limits
   @type('number') maxPlayers: number = 10;

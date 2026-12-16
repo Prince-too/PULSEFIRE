@@ -14,6 +14,9 @@ import {
   ThrowGrenadePayload,
   GrenadeDetonatedPayload,
   PlayerFlashedPayload,
+  RadarPingPayload,
+  SignalJammedPayload,
+  BombEventPayload,
 } from '../../../../shared/src/protocol';
 import { WeaponId, WEAPON_REGISTRY } from '../../../../shared/src/weapons';
 import { useGameStore } from '../../store/useGameStore';
@@ -28,6 +31,17 @@ export interface RemoteTracerEvent {
   createdAt: number;
 }
 
+export interface AbilityVisualEvent {
+  id: string;
+  abilityId: string;
+  ownerId: string;
+  origin: { x: number; y: number; z: number };
+  direction: { x: number; y: number; z: number };
+  radius: number;
+  duration: number;
+  createdAt: number;
+}
+
 export class ColyseusManager {
   private static instance: ColyseusManager;
   private client: Client | null = null;
@@ -35,6 +49,9 @@ export class ColyseusManager {
   private pingInterval: any;
   private inputSequence = 0;
   private tracerListeners: ((event: RemoteTracerEvent) => void)[] = [];
+  private abilityEffectListeners: ((event: AbilityVisualEvent) => void)[] = [];
+  private dashImpulseListeners: ((dir: { x: number; z: number }) => void)[] = [];
+  private grenadeExplodeListeners: ((data: GrenadeDetonatedPayload) => void)[] = [];
   public lastShotTimestamp = 0;
   public lastShotResult: { isHit: boolean; isHeadshot: boolean; damage: number; timestamp: number } | null = null;
 
@@ -49,6 +66,27 @@ export class ColyseusManager {
     this.tracerListeners.push(listener);
     return () => {
       this.tracerListeners = this.tracerListeners.filter((l) => l !== listener);
+    };
+  }
+
+  public onAbilityEffect(listener: (event: AbilityVisualEvent) => void) {
+    this.abilityEffectListeners.push(listener);
+    return () => {
+      this.abilityEffectListeners = this.abilityEffectListeners.filter((l) => l !== listener);
+    };
+  }
+
+  public onDashImpulse(listener: (dir: { x: number; z: number }) => void) {
+    this.dashImpulseListeners.push(listener);
+    return () => {
+      this.dashImpulseListeners = this.dashImpulseListeners.filter((l) => l !== listener);
+    };
+  }
+
+  public onGrenadeDetonated(listener: (data: GrenadeDetonatedPayload) => void) {
+    this.grenadeExplodeListeners.push(listener);
+    return () => {
+      this.grenadeExplodeListeners = this.grenadeExplodeListeners.filter((l) => l !== listener);
     };
   }
 
@@ -94,8 +132,14 @@ export class ColyseusManager {
     // 1. Initial State Sync & updates
     this.room.onStateChange((state: any) => {
       // Sync match info
+      const prevPhase = useGameStore.getState().roundPhase;
       store.setMatchStatus(state.matchStatus);
-      if (state.roundPhase) store.setRoundPhase(state.roundPhase);
+      if (state.roundPhase) {
+        store.setRoundPhase(state.roundPhase);
+        if (prevPhase !== 'buy_phase' && state.roundPhase === 'buy_phase') {
+          store.setIsBuyMenuOpen(true);
+        }
+      }
       if (state.currentRound !== undefined) store.setCurrentRound(state.currentRound);
       if (state.alphaRoundsWon !== undefined && state.bravoRoundsWon !== undefined) {
         store.setRoundsWon(state.alphaRoundsWon, state.bravoRoundsWon);
@@ -108,6 +152,23 @@ export class ColyseusManager {
       store.setCountdown(state.countdownSeconds);
       store.setScoreLimit(state.scoreLimit);
       store.setTeamScores(state.alphaScore, state.bravoScore);
+
+      store.setBombSync({
+        attackerTeam: state.attackerTeam || 'alpha',
+        defenderTeam: state.defenderTeam || 'bravo',
+        bombState: state.bombState || 'none',
+        bombCarrierId: state.bombCarrierId || '',
+        bombSite: state.bombSite || '',
+        bombX: state.bombX ?? 0,
+        bombY: state.bombY ?? 0,
+        bombZ: state.bombZ ?? 0,
+        bombTimeRemaining: state.bombTimeRemaining ?? 0,
+        plantProgress: state.plantProgress ?? 0,
+        defuseProgress: state.defuseProgress ?? 0,
+        plantingPlayerId: state.plantingPlayerId || '',
+        defusingPlayerId: state.defusingPlayerId || '',
+        isHalftime: Boolean(state.isHalftime),
+      });
 
       // Check if local player is host
       const localId = this.room?.sessionId;
@@ -212,6 +273,56 @@ export class ColyseusManager {
     // 5. Tactical Ability Activated
     this.room.onMessage(ProtocolMessage.ABILITY_ACTIVATED, (data: AbilityActivatedPayload) => {
       soundEngine.playAbility(data.abilityId);
+      const evt: AbilityVisualEvent = {
+        id: `ab_${Date.now()}_${Math.random()}`,
+        abilityId: data.abilityId,
+        ownerId: data.ownerId,
+        origin: data.origin,
+        direction: data.direction,
+        radius: data.radius || 10,
+        duration: data.duration || 1.5,
+        createdAt: Date.now(),
+      };
+      for (const listener of this.abilityEffectListeners) {
+        listener(evt);
+      }
+      if (data.abilityId === 'kinetic_dash' && data.ownerId === this.room?.sessionId) {
+        for (const listener of this.dashImpulseListeners) {
+          listener({ x: data.direction.x, z: data.direction.z });
+        }
+      }
+    });
+
+    this.room.onMessage(ProtocolMessage.RADAR_PING, (data: RadarPingPayload) => {
+      const expiresAt = Date.now() + (data.duration || 4.5) * 1000;
+      useGameStore.getState().setRadarPings(
+        (data.targets || []).map((t) => ({ ...t, expiresAt }))
+      );
+    });
+
+    this.room.onMessage(ProtocolMessage.SIGNAL_JAMMED, (data: SignalJammedPayload) => {
+      useGameStore.getState().triggerSignalJam(data.duration || 5.0);
+      soundEngine.playAbility('signal_jam');
+    });
+
+    this.room.onMessage(ProtocolMessage.BOMB_EVENT, (data: BombEventPayload) => {
+      const liveStore = useGameStore.getState();
+      if (data.type === 'planted') {
+        liveStore.triggerBombBanner(`SPIKE PLANTED AT SITE ${data.site || 'A'}`, '#f43f5e');
+        soundEngine.playBeep(true);
+      } else if (data.type === 'defused') {
+        liveStore.triggerBombBanner('SPIKE DEFUSED - DEFENDERS WIN', '#00f0ff');
+        soundEngine.playBeep(false);
+      } else if (data.type === 'exploded') {
+        liveStore.triggerBombBanner('SPIKE DETONATED - ATTACKERS WIN', '#f97316');
+        soundEngine.playExplosion();
+      } else if (data.type === 'dropped') {
+        liveStore.triggerBombBanner('SPIKE DROPPED', '#fbbf24');
+      } else if (data.type === 'picked_up') {
+        liveStore.triggerBombBanner(`${data.playerName || 'OPERATOR'} PICKED UP SPIKE`, '#fbbf24');
+      } else if (data.type === 'halftime') {
+        liveStore.triggerBombBanner('HALFTIME - SWITCHING SIDES!', '#38bdf8');
+      }
     });
 
     // 6. Hit Notification
@@ -270,6 +381,9 @@ export class ColyseusManager {
         soundEngine.playFlashbang(0.4);
       } else {
         soundEngine.playAbility('smoke_device');
+      }
+      for (const listener of this.grenadeExplodeListeners) {
+        listener(data);
       }
     });
 
@@ -370,6 +484,22 @@ export class ColyseusManager {
         isFlashed: Boolean(
           store.flashEffect && Date.now() < store.flashEffect.timestamp + store.flashEffect.duration * 1000
         ),
+        isJammed: Date.now() < store.jamEndTime,
+        radarPingsCount: store.radarPings.filter((p) => Date.now() < p.expiresAt).length,
+      },
+      bomb: {
+        attackerTeam: store.attackerTeam,
+        defenderTeam: store.defenderTeam,
+        state: store.bombState,
+        carrierId: store.bombCarrierId,
+        site: store.bombSite,
+        x: store.bombX,
+        y: store.bombY,
+        z: store.bombZ,
+        timeRemaining: store.bombTimeRemaining,
+        plantProgress: store.plantProgress,
+        defuseProgress: store.defuseProgress,
+        isHalftime: store.isHalftime,
       },
       match: {
         status: store.matchStatus,
@@ -416,6 +546,26 @@ export class ColyseusManager {
   public sendSwitchWeapon(weaponId: WeaponId) {
     if (!this.room) return;
     this.room.send(ProtocolMessage.PLAYER_SWITCH_WEAPON, { weaponId });
+  }
+
+  public sendBombPlantStart() {
+    if (!this.room) return;
+    this.room.send(ProtocolMessage.BOMB_PLANT_START);
+  }
+
+  public sendBombPlantCancel() {
+    if (!this.room) return;
+    this.room.send(ProtocolMessage.BOMB_PLANT_CANCEL);
+  }
+
+  public sendBombDefuseStart() {
+    if (!this.room) return;
+    this.room.send(ProtocolMessage.BOMB_DEFUSE_START);
+  }
+
+  public sendBombDefuseCancel() {
+    if (!this.room) return;
+    this.room.send(ProtocolMessage.BOMB_DEFUSE_CANCEL);
   }
 
   // Throw Grenade
