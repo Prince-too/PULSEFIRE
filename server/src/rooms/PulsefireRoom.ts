@@ -702,6 +702,32 @@ export class PulsefireRoom extends Room<PulsefireState> {
       const resolved = this.physics.resolveObstacleCollision(player, 0.35, this.state.barriers as any);
       player.x = resolved.x;
       player.z = resolved.z;
+    });
+
+    // Keep operators from occupying the same spot, then push anyone that landed in a wall back out.
+    const living: PlayerState[] = [];
+    this.state.players.forEach((player) => {
+      if (!player.isDead) living.push(player);
+    });
+    for (let i = 0; i < living.length; i++) {
+      for (let j = i + 1; j < living.length; j++) {
+        const a = living[i];
+        const b = living[j];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const dist = Math.hypot(dx, dz) || 0.0001;
+        if (dist >= 0.72) continue;
+        const push = (0.72 - dist) / 2;
+        a.x -= (dx / dist) * push;
+        a.z -= (dz / dist) * push;
+        b.x += (dx / dist) * push;
+        b.z += (dz / dist) * push;
+      }
+    }
+    living.forEach((player) => {
+      const resolved = this.physics.resolveObstacleCollision(player, 0.35, this.state.barriers as any);
+      player.x = resolved.x;
+      player.z = resolved.z;
 
       // Boundary clamping
       const clamped = this.physics.clampPosition(player);

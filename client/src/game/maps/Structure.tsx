@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { MapObstacle } from '../../../../shared/src/maps';
+import { faceHasDoor } from '../../../../shared/src/solids';
 
 useGLTF.preload('/models/bay.glb');
 useGLTF.preload('/models/door.glb');
@@ -30,7 +31,7 @@ export const StreetModule: React.FC<{ position: [number, number, number]; rotati
   <Piece url="/models/block.glb" position={position} rotation={rotation} />
 );
 
-const BayFace: React.FC<{ along: number; height: number; depth: number; axis: 'x' | 'z' }> = ({ along, height, depth, axis }) => {
+const BayFace: React.FC<{ along: number; height: number; depth: number; axis: 'x' | 'z'; doors: boolean }> = ({ along, height, depth, axis, doors }) => {
   const cols = Math.max(1, Math.floor(along / BAY_W));
   const rows = Math.max(1, Math.floor(height / BAY_H));
   const tiles = [];
@@ -38,7 +39,7 @@ const BayFace: React.FC<{ along: number; height: number; depth: number; axis: 'x
     for (let col = 0; col < cols; col++) {
       const offset = -((cols - 1) * BAY_W) / 2 + col * BAY_W;
       const y = -height / 2 + BAY_H / 2 + row * BAY_H;
-      const door = row === 0 && col === Math.floor(cols / 2) && along > 8;
+      const door = doors && row === 0 && col === Math.floor(cols / 2);
       for (const side of [1, -1]) {
         const position: [number, number, number] = axis === 'z' ? [offset, y, side * depth / 2] : [side * depth / 2, y, offset];
         const rotation: [number, number, number] = axis === 'z'
@@ -93,8 +94,8 @@ export const Structure: React.FC<{ obs: MapObstacle; trim: string }> = ({ obs, t
           </mesh>
         </group>
       )}
-      <BayFace along={w} height={h} depth={d} axis="z" />
-      {d > 3 && <BayFace along={d} height={h} depth={w} axis="x" />}
+      <BayFace along={w} height={h} depth={d} axis="z" doors={faceHasDoor(obs, w)} />
+      {d > 3 && <BayFace along={d} height={h} depth={w} axis="x" doors={faceHasDoor(obs, d)} />}
     </group>
   );
 };
