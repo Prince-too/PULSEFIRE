@@ -45,6 +45,9 @@ export class PlayerState extends Schema {
   @type('number') abilityCooldownSeconds: number = 0;
   @type('boolean') isAbilityActive: boolean = false;
 
+  // Attackers carry the sector charge in tactical rounds
+  @type('boolean') hasBomb: boolean = false;
+
   // Throwable Grenades Inventory
   @type('number') fragGrenades: number = 0;
   @type('number') flashGrenades: number = 0;

@@ -51,8 +51,16 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
               <span className="font-bold text-slate-100">Manual Reload</span>
             </div>
             <div className="flex justify-between p-2 rounded bg-slate-900 border border-slate-800">
-              <span className="text-slate-400">Keys 1 - 5</span>
-              <span className="font-bold text-slate-100">Switch Weapon</span>
+              <span className="text-slate-400">Keys 1 - 2</span>
+              <span className="font-bold text-slate-100">Primary / Sidearm</span>
+            </div>
+            <div className="flex justify-between p-2 rounded bg-slate-900 border border-slate-800">
+              <span className="text-slate-400">Keys 3 - 5 / G</span>
+              <span className="font-bold text-slate-100">Frag, Flash, Smoke</span>
+            </div>
+            <div className="flex justify-between p-2 rounded bg-slate-900 border border-slate-800">
+              <span className="text-slate-400">Hold F</span>
+              <span className="font-bold text-slate-100">Plant or Defuse</span>
             </div>
             <div className="flex justify-between p-2 rounded bg-slate-900 border border-slate-800">
               <span className="text-slate-400">Tab</span>
